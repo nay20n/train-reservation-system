@@ -25,7 +25,7 @@ public class Member {
 	private String password;       // password
 	private String name;           // name
 	private String phone;          // phone (선택)
-	private String memberStatus;   // member_status ACTIVE/WITHDRAWN
+	private String memberStatus;   // member_status (가입 시 ACTIVE)
 
 	/**
 	 * 회원가입용 생성 메서드.

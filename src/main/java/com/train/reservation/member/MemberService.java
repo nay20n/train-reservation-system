@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
+import com.train.reservation.member.dto.LoginRequest;
+import com.train.reservation.member.dto.LoginResponse;
 import com.train.reservation.member.dto.SignupRequest;
 import com.train.reservation.member.dto.SignupResponse;
 
@@ -49,5 +51,22 @@ public class MemberService {
 			}
 			throw e;
 		}
+	}
+
+	/**
+	 * 로그인
+	 * 아이디 없음 / 비밀번호 틀림 → 둘 다 401 LOGIN_FAILED (어느 쪽인지 알려주지 않음)
+	 */
+	@Transactional(readOnly = true) // 조회만 함
+	public LoginResponse login(LoginRequest request) {
+		Member member = memberRepository.findByLoginId(request.loginId())
+				.orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_FAILED));
+
+		// 입력한 비밀번호와 DB에 저장된 암호화된 비밀번호를 비교
+		if (!passwordEncoder.matches(request.password(), member.getPassword())) {
+			throw new BusinessException(ErrorCode.LOGIN_FAILED);
+		}
+
+		return new LoginResponse(member.getMemberId(), member.getName());
 	}
 }

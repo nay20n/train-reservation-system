@@ -1,5 +1,7 @@
 package com.train.reservation.member;
 
+import java.util.Optional;
+
 import org.springframework.data.repository.ListCrudRepository;
 
 /**
@@ -9,6 +11,9 @@ import org.springframework.data.repository.ListCrudRepository;
  */
 public interface MemberRepository extends ListCrudRepository<Member, Integer> {
 
-	/** SELECT COUNT(*) > 0 FROM member WHERE login_id = ? */
+	/** 회원가입 아이디 중복 확인: SELECT COUNT(*) > 0 FROM member WHERE login_id = ? */
 	boolean existsByLoginId(String loginId);
+
+	/** 로그인: SELECT * FROM member WHERE login_id = ? (없으면 Optional.empty()) */
+	Optional<Member> findByLoginId(String loginId);
 }

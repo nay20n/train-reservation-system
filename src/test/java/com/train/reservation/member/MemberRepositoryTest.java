@@ -63,4 +63,19 @@ class MemberRepositoryTest {
 		assertThat(memberRepository.existsByLoginId("test_train01")).isTrue();
 		assertThat(memberRepository.existsByLoginId("test_nobody")).isFalse();
 	}
+
+	@Test
+	@DisplayName("findByLoginId: 가입된 아이디면 회원이 조회되고, 없는 아이디면 비어 있다")
+	void findByLoginId() {
+		// given
+		Member saved = memberRepository.save(Member.create("test_train01", "encoded-password", "홍길동", null));
+
+		// when & then
+		assertThat(memberRepository.findByLoginId("test_train01"))
+				.get()
+				.extracting(Member::getMemberId)
+				.isEqualTo(saved.getMemberId());
+
+		assertThat(memberRepository.findByLoginId("test_nobody")).isEmpty();
+	}
 }

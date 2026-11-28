@@ -7,6 +7,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.Optional;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +23,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
+import com.train.reservation.member.dto.LoginRequest;
+import com.train.reservation.member.dto.LoginResponse;
 import com.train.reservation.member.dto.SignupRequest;
 import com.train.reservation.member.dto.SignupResponse;
 
@@ -43,8 +47,8 @@ class MemberServiceTest {
 	@InjectMocks
 	MemberService memberService;
 
+	// ======== 회원가입 ======= 
 	SignupRequest request = new SignupRequest("test_train01", "1234", "홍길동", "010-1234-5678");
-
 	@Test
 	@DisplayName("회원가입 성공: 비밀번호를 암호화해서 저장하고 memberId를 돌려준다")
 	void signupSuccess() {
@@ -103,5 +107,52 @@ class MemberServiceTest {
 				.isInstanceOf(BusinessException.class)
 				.extracting("errorCode")
 				.isEqualTo(ErrorCode.DUPLICATE_LOGIN_ID);
+	}
+
+	// ===== 로그인 =====
+	LoginRequest loginRequest = new LoginRequest("test_train01", "1234");
+	/** DB에 저장되어 있는 회원 (비밀번호는 암호화된 상태) */
+	Member storedMember() {
+		Member member = Member.create("test_train01", "encoded-1234", "홍길동", null);
+		ReflectionTestUtils.setField(member, "memberId", 1);
+		return member;
+	}
+
+	@Test
+	@DisplayName("로그인 성공: memberId와 이름을 돌려준다")
+	void loginSuccess() {
+		// given
+		given(memberRepository.findByLoginId("test_train01")).willReturn(Optional.of(storedMember()));
+		given(passwordEncoder.matches("1234", "encoded-1234")).willReturn(true);
+
+		// when
+		LoginResponse response = memberService.login(loginRequest);
+
+		// then
+		assertThat(response.memberId()).isEqualTo(1);
+		assertThat(response.name()).isEqualTo("홍길동");
+	}
+
+	@Test
+	@DisplayName("로그인 실패: 없는 아이디면 LOGIN_FAILED")
+	void loginNoSuchLoginId() {
+		given(memberRepository.findByLoginId("test_train01")).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> memberService.login(loginRequest))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode")
+				.isEqualTo(ErrorCode.LOGIN_FAILED);
+	}
+
+	@Test
+	@DisplayName("로그인 실패: 비밀번호가 틀리면 LOGIN_FAILED")
+	void loginWrongPassword() {
+		given(memberRepository.findByLoginId("test_train01")).willReturn(Optional.of(storedMember()));
+		given(passwordEncoder.matches("1234", "encoded-1234")).willReturn(false);
+
+		assertThatThrownBy(() -> memberService.login(loginRequest))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode")
+				.isEqualTo(ErrorCode.LOGIN_FAILED);
 	}
 }

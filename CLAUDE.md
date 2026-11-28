@@ -31,7 +31,7 @@ SELECT로 조회만 하는 것도 먼저 어떤 쿼리를 실행할지 알려준
 - 비밀번호는 BCrypt로 암호화해서 저장한다. (`spring-security-crypto`만 사용, Spring Security 전체는 쓰지 않음)
 - 로그인 실패는 아이디가 없든 비밀번호가 틀리든 `401 LOGIN_FAILED` 하나로 응답한다.
 - 서버는 로그인 상태를 기억하지 않는다. 로그인 응답의 `memberId`를 프론트가 저장해서 보낸다. 로그아웃 API는 없다.
-- 회원상태(`member_status`): `ACTIVE`(정상) / `WITHDRAWN`(탈퇴). 가입 시 `ACTIVE`.
+- 회원상태(`member_status`): 가입 시 `ACTIVE`.
 - 아이디 중복은 가입 전에 확인하고, DB 유니크 제약 위반(`DuplicateKeyException`)도 `409 DUPLICATE_LOGIN_ID`로 바꾼다.
 
 ## 테스트 정책
