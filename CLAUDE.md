@@ -35,9 +35,10 @@ SELECT로 조회만 하는 것도 먼저 어떤 쿼리를 실행할지 알려준
 - 아이디 중복은 가입 전에 확인하고, DB 유니크 제약 위반(`DuplicateKeyException`)도 `409 DUPLICATE_LOGIN_ID`로 바꾼다.
 
 ## 테스트 정책
-- Repository 테스트: `@DataJdbcTest` + H2 (메모리 DB, 로컬 MySQL을 건드리지 않음)
+- Repository 테스트: `@DataJdbcTest` + `@AutoConfigureTestDatabase(replace = NONE)`로 **로컬 MySQL** 사용 (혼자 쓰는 로컬 DB). 테스트마다 자동 롤백되어 데이터는 남지 않는다(AUTO_INCREMENT 번호는 건너뜀).
+- 테스트 데이터의 아이디 등은 실제 데이터와 겹치지 않게 `test_`로 시작한다.
 - Service 테스트: Mockito로 Repository를 가짜로 대체, DB 사용 안 함
-- `TrainReservationSystemApplicationTests`(`@SpringBootTest`)는 로컬 MySQL에 붙으므로 실행 전에 허락받는다.
+- Repository 테스트와 `TrainReservationSystemApplicationTests`(`@SpringBootTest`)는 MySQL에 붙으므로 Claude가 실행할 때는 허락받는다.
 
 - 사용자와 새 정책을 정하면 이 파일에 추가할지 물어본다.
 
