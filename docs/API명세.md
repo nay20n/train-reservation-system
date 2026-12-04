@@ -157,12 +157,15 @@
 
 ```json
 [
-  { "seatId": 301, "carNo": 3, "seatNo": "1A", "seatClass": "일반실", "reserved": false },
-  { "seatId": 302, "carNo": 3, "seatNo": "1B", "seatClass": "일반실", "reserved": true }
+  { "seatId": 301, "carNo": 3, "seatNo": "1A", "seatClass": "일반실", "seatStatus": "AVAILABLE", "reserved": false },
+  { "seatId": 302, "carNo": 3, "seatNo": "1B", "seatClass": "일반실", "seatStatus": "AVAILABLE", "reserved": true },
+  { "seatId": 303, "carNo": 3, "seatNo": "1C", "seatClass": "일반실", "seatStatus": "BROKEN", "reserved": false }
 ]
 ```
 
-- `reserved: true`인 좌석은 선택할 수 없게 표시해주세요.
+- `seatStatus`: 좌석 자체 상태예요. `AVAILABLE`(정상) / `BROKEN`(고장) / `MAINTENANCE`(점검)
+- `reserved`: 이 운행에서 다른 사람이 이미 예약한 좌석이면 `true`예요.
+- `reserved: true`이거나 `seatStatus`가 `AVAILABLE`이 아닌 좌석은 선택할 수 없게 표시해주세요.
 
 **에러**
 
@@ -353,3 +356,4 @@
 | 예약 | 예약대기 → 예약확정 → 예약취소 |
 | 결제 | 결제완료 → 환불 |
 | 승차권 | 발권 → 취소 |
+| 좌석 상태 (`seatStatus`) | `AVAILABLE`(정상) / `BROKEN`(고장) / `MAINTENANCE`(점검) |
