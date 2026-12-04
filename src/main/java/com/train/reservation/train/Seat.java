@@ -21,6 +21,6 @@ public class Seat {
 	private Integer trainId;    // train_id: 열차 식별자 (FK)
 	private Integer carNo;      // car_no: 호차 번호
 	private String seatNo;      // seat_no: 좌석 번호
-	private String seatClass;   // seat_class: 좌석 등급 STANDARD/FIRST
-	private String seatStatus;  // seat_status: 좌석 물리 상태
+	private String seatClass;   // seat_class: 좌석 등급 일반실/특실
+	private String seatStatus;  // seat_status: 좌석 물리 상태 AVAILABLE(정상)/BROKEN(고장)/MAINTENANCE(점검)
 }
