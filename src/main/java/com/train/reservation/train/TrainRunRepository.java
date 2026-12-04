@@ -1,0 +1,39 @@
+package com.train.reservation.train;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.data.jdbc.repository.query.Query;
+import org.springframework.data.repository.ListCrudRepository;
+import org.springframework.data.repository.query.Param;
+
+/**
+ * train_run 테이블 접근.
+ */
+public interface TrainRunRepository extends ListCrudRepository<TrainRun, Integer> {
+
+	/**
+	 * 열차 조회: 그 날짜에 출발역 → 도착역 방향으로 가는 운행 (취소된 운행 제외, 출발시간 순)
+	 * 출발역 정차순서 < 도착역 정차순서 조건으로 반대 방향 운행을 걸러낸다.
+	 * :이름 파라미터는 @Param 으로 직접 이름을 적는다 (STS 컴파일 환경 대비).
+	 */
+	@Query("""
+			SELECT tr.train_run_id    AS train_run_id,
+			       t.train_no         AS train_no,
+			       t.train_type       AS train_type,
+			       dep.departure_time AS departure_time,
+			       arr.arrival_time   AS arrival_time
+			  FROM train_run tr
+			  JOIN train t        ON t.train_id = tr.train_id
+			  JOIN train_stop dep ON dep.train_run_id = tr.train_run_id AND dep.station_id = :departureStationId
+			  JOIN train_stop arr ON arr.train_run_id = tr.train_run_id AND arr.station_id = :arrivalStationId
+			 WHERE tr.run_date = :runDate
+			   AND tr.run_status <> 'CANCELED'
+			   AND dep.stop_order < arr.stop_order
+			 ORDER BY dep.departure_time, tr.train_run_id
+			""")
+	List<TrainRunSearchRow> searchRuns(
+			@Param("departureStationId") Integer departureStationId,
+			@Param("arrivalStationId") Integer arrivalStationId,
+			@Param("runDate") LocalDate runDate);
+}
