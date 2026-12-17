@@ -22,6 +22,7 @@ import com.train.reservation.member.MemberRepository;
 import com.train.reservation.reservation.dto.PassengerRequest;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
+import com.train.reservation.reservation.dto.ReservationSummaryResponse;
 import com.train.reservation.train.Fare;
 import com.train.reservation.train.FareRepository;
 import com.train.reservation.train.Seat;
@@ -131,6 +132,18 @@ public class ReservationService {
 		}
 
 		return ReservationResponse.of(reservation, totalAmount);
+	}
+
+	/**
+	 * 내 예약 목록
+	 * 회원의 예약을 최근 예약 순으로, 예약 1건당 1줄 (승객 수, 총액 포함)
+	 * 예약이 없거나 없는 회원이면 빈 목록. 취소된 예약도 상태와 함께 나온다.
+	 */
+	@Transactional(readOnly = true)
+	public List<ReservationSummaryResponse> getMyReservations(Integer memberId) {
+		return reservationRepository.findSummariesByMemberId(memberId).stream()
+				.map(ReservationSummaryResponse::from)
+				.toList();
 	}
 
 	/** 운행이 출발역, 도착역에 모두 서고, 출발역이 도착역보다 먼저인지 */

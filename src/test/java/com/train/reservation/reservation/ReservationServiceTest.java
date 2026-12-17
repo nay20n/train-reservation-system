@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
@@ -37,6 +38,7 @@ import com.train.reservation.member.MemberRepository;
 import com.train.reservation.reservation.dto.PassengerRequest;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
+import com.train.reservation.reservation.dto.ReservationSummaryResponse;
 import com.train.reservation.train.Fare;
 import com.train.reservation.train.FareRepository;
 import com.train.reservation.train.Seat;
@@ -260,6 +262,35 @@ class ReservationServiceTest {
 
 		assertError(request(passenger("홍길동", 101)), ErrorCode.INVALID_INPUT);
 		verifyNoInteractions(jdbcAggregateOperations);
+	}
+
+	@Test
+	@DisplayName("내 예약 목록: 쿼리 결과를 순서 그대로 응답으로 바꾸고, 금액은 소수점 없이")
+	void getMyReservations() {
+		given(reservationRepository.findSummariesByMemberId(1)).willReturn(List.of(
+				new ReservationSummaryRow(5002, "R20261202-0001", "예약대기", "KTX 003", LocalDate.of(2026, 12, 2),
+						"서울", LocalTime.of(9, 0), "대전", LocalTime.of(9, 58), 1, new BigDecimal("23700.00")),
+				new ReservationSummaryRow(5001, "R20261201-0001", "예약확정", "KTX 001", LocalDate.of(2026, 12, 1),
+						"서울", LocalTime.of(6, 0), "부산", LocalTime.of(8, 40), 2, new BigDecimal("119600.00"))));
+
+		List<ReservationSummaryResponse> result = reservationService.getMyReservations(1);
+
+		assertThat(result).extracting(ReservationSummaryResponse::reservationId).containsExactly(5002, 5001);
+		ReservationSummaryResponse second = result.get(1);
+		assertThat(second.reservationCode()).isEqualTo("R20261201-0001");
+		assertThat(second.departureStationName()).isEqualTo("서울");
+		assertThat(second.arrivalTime()).isEqualTo(LocalTime.of(8, 40));
+		assertThat(second.passengerCount()).isEqualTo(2);
+		assertThat(second.totalAmount()).isEqualByComparingTo("119600");
+		assertThat(second.totalAmount().scale()).isZero();
+	}
+
+	@Test
+	@DisplayName("예약이 없으면 빈 목록")
+	void noReservations() {
+		given(reservationRepository.findSummariesByMemberId(1)).willReturn(List.of());
+
+		assertThat(reservationService.getMyReservations(1)).isEmpty();
 	}
 
 	// ===== given 도우미 =====

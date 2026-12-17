@@ -2,7 +2,11 @@ package com.train.reservation.reservation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -69,6 +73,62 @@ class ReservationRepositoryTest {
 		assertThat(found.getReservationCode()).isEqualTo("R20991231-0001");
 		assertThat(found.getReservationStatus()).isEqualTo("예약대기");
 		assertThat(found.getMemberId()).isEqualTo(memberId);
+	}
+
+	@Test
+	@DisplayName("내 예약 목록: 예약 1건당 1행, 승객 수·총액 합계, 역 이름·시간, 최근 예약이 먼저")
+	void findSummariesByMemberId() {
+		// given: 운행 101 서울(1) 06:00 → 부산(4) 08:40, 일반실 2명 / 운행 101 서울 → 대전(2) 06:58, 특실 1명 (나중에 예약)
+		Integer first = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약확정",
+				4, 141, "59800.00", 110, 111);
+		Integer second = saveWithDetails("R20991231-0002", LocalDateTime.of(2099, 12, 31, 11, 0), "예약취소",
+				2, 122, "33100.00", 101);
+
+		// when
+		List<ReservationSummaryRow> rows = reservationRepository.findSummariesByMemberId(memberId);
+
+		// then: 나중 예약이 먼저, 취소된 예약도 나온다
+		assertThat(rows).extracting(ReservationSummaryRow::reservationId).containsExactly(second, first);
+
+		ReservationSummaryRow row = rows.get(1);
+		assertThat(row.reservationCode()).isEqualTo("R20991231-0001");
+		assertThat(row.reservationStatus()).isEqualTo("예약확정");
+		assertThat(row.trainNo()).isEqualTo("KTX 001");
+		assertThat(row.runDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+		assertThat(row.departureStationName()).isEqualTo("서울");
+		assertThat(row.departureTime()).isEqualTo(LocalTime.of(6, 0));
+		assertThat(row.arrivalStationName()).isEqualTo("부산");
+		assertThat(row.arrivalTime()).isEqualTo(LocalTime.of(8, 40));
+		assertThat(row.passengerCount()).isEqualTo(2);
+		assertThat(row.totalAmount()).isEqualByComparingTo(new BigDecimal("119600"));
+
+		assertThat(rows.get(0).reservationStatus()).isEqualTo("예약취소");
+		assertThat(rows.get(0).arrivalStationName()).isEqualTo("대전");
+		assertThat(rows.get(0).arrivalTime()).isEqualTo(LocalTime.of(6, 58));
+	}
+
+	@Test
+	@DisplayName("예약이 없는 회원이면 빈 목록")
+	void noSummaries() {
+		assertThat(reservationRepository.findSummariesByMemberId(memberId)).isEmpty();
+	}
+
+	/** 운행 101, 서울(1) → arrivalStationId 예약 1건 + 좌석마다 승객·예약상세. 예약 ID를 돌려준다 */
+	private Integer saveWithDetails(String code, LocalDateTime reservationDate, String status,
+			int arrivalStationId, int fareId, String fareAmount, int... seatIds) {
+		jdbcTemplate.update("INSERT INTO reservation (member_id, reservation_code, reservation_date, reservation_status) "
+				+ "VALUES (?, ?, ?, ?)", memberId, code, reservationDate, status);
+		Integer reservationId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Integer.class);
+
+		for (int seatId : seatIds) {
+			jdbcTemplate.update("INSERT INTO passenger (passenger_name, birth_date) VALUES ('test_승객', NULL)");
+			Integer passengerId = jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()", Integer.class);
+			jdbcTemplate.update("INSERT INTO reservation_detail (reservation_id, passenger_id, train_run_id, seat_id, fare_id, "
+					+ "departure_station_id, arrival_station_id, fare_amount, detail_status) "
+					+ "VALUES (?, ?, 101, ?, ?, 1, ?, ?, ?)",
+					reservationId, passengerId, seatId, fareId, arrivalStationId, new BigDecimal(fareAmount), status);
+		}
+		return reservationId;
 	}
 
 	private Reservation save(String reservationCode) {

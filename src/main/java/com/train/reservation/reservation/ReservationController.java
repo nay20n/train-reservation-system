@@ -1,20 +1,25 @@
 package com.train.reservation.reservation;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
+import com.train.reservation.reservation.dto.ReservationSummaryResponse;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 예약 API (API명세 6. 예약하기)
+ * 예약 API (API명세 6. 예약하기, 8. 내 예약 목록)
  */
 @RestController
 @RequestMapping("/api")
@@ -32,5 +37,17 @@ public class ReservationController {
 	public ResponseEntity<ReservationResponse> reserve(@Valid @RequestBody ReservationRequest request) {
 		ReservationResponse response = reservationService.reserve(request);
 		return ResponseEntity.status(HttpStatus.CREATED).body(response);
+	}
+
+	/**
+	 * 8. 내 예약 목록  GET /api/reservations?memberId=1
+	 * 성공 200 [ { "reservationId": 5001, ..., "passengerCount": 2, "totalAmount": 119600 } ], 없으면 []
+	 * memberId 가 빠지거나 숫자가 아니면 400 INVALID_INPUT
+	 * 파라미터 이름을 직접 적는다: STS는 -parameters 없이 컴파일해서 변수 이름을 읽을 수 없다.
+	 */
+	@GetMapping("/reservations")
+	public ResponseEntity<List<ReservationSummaryResponse>> getMyReservations(
+			@RequestParam("memberId") Integer memberId) {
+		return ResponseEntity.ok(reservationService.getMyReservations(memberId));
 	}
 }
