@@ -5,6 +5,8 @@
 - 주소는 모두 `/api`로 시작해요.
 - 데이터는 JSON으로 주고받아요.
 - 로그인하면 받는 `memberId`를 프론트가 저장해두고, 필요한 API에 같이 보내요.
+- 예약 상세·결제하기는 `memberId`가 예약한 회원과 다르면 `404 RESERVATION_NOT_FOUND`예요. 다른 회원의 예약은 있는지도 알려주지 않아요.
+- 서버는 로그인 상태를 기억하지 않아요. 로그인하지 않은 사용자를 로그인 화면으로 보내는 건 프론트에서 처리해 주세요.
 - 날짜는 `2026-12-01`, 시간은 `06:00` 형식이에요.
 
 ### 에러 응답 형식
@@ -229,10 +231,12 @@
 **요청**
 
 ```json
-{ "paymentMethod": "카드" }
+{ "memberId": 1, "paymentMethod": "카드" }
 ```
 
+- `memberId`: 로그인한 회원 번호예요. 예약한 회원만 결제할 수 있어요.
 - `paymentMethod`: `카드` / `계좌이체`
+- 금액은 서버가 계산해요(예약할 때 확정된 금액). 프론트는 보내지 않아요.
 
 **응답** `201`
 
@@ -251,7 +255,8 @@
 
 | 상태 | code | 언제 |
 | --- | --- | --- |
-| 404 | `RESERVATION_NOT_FOUND` | 없는 예약 |
+| 400 | `INVALID_INPUT` | `memberId`가 없거나, `paymentMethod`가 `카드`/`계좌이체`가 아님 |
+| 404 | `RESERVATION_NOT_FOUND` | 없는 예약, 또는 다른 회원의 예약 |
 | 409 | `ALREADY_PAID` | 이미 결제한 예약 |
 | 409 | `RESERVATION_CANCELLED` | 취소된 예약 |
 
@@ -287,7 +292,9 @@
 
 ## 9. 예약 상세
 
-`GET /api/reservations/{reservationId}`
+`GET /api/reservations/{reservationId}?memberId=1`
+
+- `memberId`: 로그인한 회원 번호예요. 본인 예약만 볼 수 있어요.
 
 **응답** `200`
 
@@ -320,7 +327,8 @@
 
 | 상태 | code | 언제 |
 | --- | --- | --- |
-| 404 | `RESERVATION_NOT_FOUND` | 없는 예약 |
+| 400 | `INVALID_INPUT` | `memberId`가 없음 |
+| 404 | `RESERVATION_NOT_FOUND` | 없는 예약, 또는 다른 회원의 예약 |
 
 ---
 

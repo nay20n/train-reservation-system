@@ -24,4 +24,7 @@ public interface ReservationDetailRepository extends ListCrudRepository<Reservat
 			   AND r.reservation_status <> '예약취소'
 			""")
 	List<Integer> findReservedSeatIds(@Param("trainRunId") Integer trainRunId);
+
+	/** 예약의 승객별 상세 (결제용): SELECT * FROM reservation_detail WHERE reservation_id = ? ORDER BY reservation_detail_id */
+	List<ReservationDetail> findByReservationIdOrderByReservationDetailIdAsc(Integer reservationId);
 }

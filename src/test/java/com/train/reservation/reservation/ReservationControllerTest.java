@@ -173,12 +173,12 @@ class ReservationControllerTest {
 	@Test
 	@DisplayName("예약 상세: 200, 명세의 필드 이름·형식 그대로 (승객 목록, 결제 정보 포함)")
 	void getReservation() throws Exception {
-		given(reservationService.getReservation(5001)).willReturn(detail("예약확정",
+		given(reservationService.getReservation(5001, 1)).willReturn(detail("예약확정",
 				List.of(new PassengerDetailResponse("홍길동", 3, "1A", "일반실", new BigDecimal("59800"), "발권"),
 						new PassengerDetailResponse("김철수", 3, "1C", "일반실", new BigDecimal("59800"), "발권")),
 				new PaymentInfoResponse("카드", new BigDecimal("119600"), "결제완료")));
 
-		mockMvc.perform(get("/api/reservations/5001"))
+		mockMvc.perform(get("/api/reservations/5001").param("memberId", "1"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.reservationId").value(5001))
 				.andExpect(jsonPath("$.reservationCode").value("R20261201-0001"))
@@ -204,11 +204,11 @@ class ReservationControllerTest {
 	@Test
 	@DisplayName("예약 상세(결제 전): payment 와 ticketStatus 가 null 로 나간다")
 	void getReservationNotPaid() throws Exception {
-		given(reservationService.getReservation(5001)).willReturn(detail("예약대기",
+		given(reservationService.getReservation(5001, 1)).willReturn(detail("예약대기",
 				List.of(new PassengerDetailResponse("홍길동", 3, "1A", "일반실", new BigDecimal("59800"), null)),
 				null));
 
-		mockMvc.perform(get("/api/reservations/5001"))
+		mockMvc.perform(get("/api/reservations/5001").param("memberId", "1"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.reservationStatus").value("예약대기"))
 				.andExpect(jsonPath("$.passengers[0].ticketStatus").value(nullValue()))
@@ -216,19 +216,22 @@ class ReservationControllerTest {
 	}
 
 	@Test
-	@DisplayName("없는 예약이면 404 RESERVATION_NOT_FOUND")
+	@DisplayName("없는 예약이거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND")
 	void reservationNotFound() throws Exception {
-		given(reservationService.getReservation(999)).willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+		given(reservationService.getReservation(5001, 2)).willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
-		mockMvc.perform(get("/api/reservations/999"))
+		mockMvc.perform(get("/api/reservations/5001").param("memberId", "2"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
 	}
 
 	@Test
-	@DisplayName("예약 ID가 숫자가 아니면 400 INVALID_INPUT")
+	@DisplayName("예약 ID가 숫자가 아니거나 memberId 가 없으면 400 INVALID_INPUT")
 	void wrongReservationId() throws Exception {
-		mockMvc.perform(get("/api/reservations/abc"))
+		mockMvc.perform(get("/api/reservations/abc").param("memberId", "1"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		mockMvc.perform(get("/api/reservations/5001"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 

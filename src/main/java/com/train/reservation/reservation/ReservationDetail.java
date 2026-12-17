@@ -50,4 +50,9 @@ public class ReservationDetail {
 		detail.detailStatus = Reservation.STATUS_PENDING;
 		return detail;
 	}
+
+	/** 결제 완료 → 예약과 같이 예약확정 */
+	public void confirm() {
+		this.detailStatus = Reservation.STATUS_CONFIRMED;
+	}
 }

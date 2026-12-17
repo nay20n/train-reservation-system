@@ -76,13 +76,28 @@ class ReservationDetailRepositoryTest {
 		assertThat(seatIds).filteredOn(id -> id == 115).hasSize(1);
 	}
 
-	/** 서울(1) → 부산(4) 일반실(fare 141) 예약 1건 */
-	private void reserve(int trainRunId, int seatId, String reservationStatus) {
-		reserve(trainRunId, seatId, reservationStatus, 1, 4, 141);
+	@Test
+	@DisplayName("예약의 예약상세 목록(결제용): 그 예약 것만, 예약상세 ID 순으로")
+	void findByReservationId() {
+		Integer reservationId = reserve(101, 110, "예약대기");
+		reserve(101, 111, "예약대기"); // 다른 예약
+
+		List<ReservationDetail> details =
+				reservationDetailRepository.findByReservationIdOrderByReservationDetailIdAsc(reservationId);
+
+		assertThat(details).hasSize(1);
+		assertThat(details.get(0).getSeatId()).isEqualTo(110);
+		assertThat(details.get(0).getFareAmount()).isEqualByComparingTo("59800");
+		assertThat(reservationDetailRepository.findByReservationIdOrderByReservationDetailIdAsc(-1)).isEmpty();
 	}
 
-	/** reservation → passenger → reservation_detail 순서로 예약 1건 (승객 1명) */
-	private void reserve(int trainRunId, int seatId, String reservationStatus,
+	/** 서울(1) → 부산(4) 일반실(fare 141) 예약 1건 */
+	private Integer reserve(int trainRunId, int seatId, String reservationStatus) {
+		return reserve(trainRunId, seatId, reservationStatus, 1, 4, 141);
+	}
+
+	/** reservation → passenger → reservation_detail 순서로 예약 1건 (승객 1명). 예약 ID를 돌려준다 */
+	private Integer reserve(int trainRunId, int seatId, String reservationStatus,
 			int departureStationId, int arrivalStationId, int fareId) {
 		jdbcTemplate.update("INSERT INTO reservation (member_id, reservation_code, reservation_date, reservation_status) "
 				+ "VALUES (?, CONCAT('test_', UUID_SHORT()), NOW(), ?)", memberId, reservationStatus);
@@ -96,6 +111,7 @@ class ReservationDetailRepositoryTest {
 				+ "VALUES (?, ?, ?, ?, ?, ?, ?, 59800.00, ?)",
 				reservationId, passengerId, trainRunId, seatId, fareId,
 				departureStationId, arrivalStationId, reservationStatus);
+		return reservationId;
 	}
 
 	private Integer lastInsertId() {

@@ -20,6 +20,10 @@ public class Reservation {
 
 	/** 예약하기 직후 상태 (결제 전) */
 	public static final String STATUS_PENDING = "예약대기";
+	/** 결제 완료 후 상태 */
+	public static final String STATUS_CONFIRMED = "예약확정";
+	/** 예약 취소 후 상태 */
+	public static final String STATUS_CANCELLED = "예약취소";
 
 	@Id
 	private Integer reservationId;          // reservation_id: 예약 식별자
@@ -39,5 +43,10 @@ public class Reservation {
 		reservation.reservationDate = reservationDate;
 		reservation.reservationStatus = STATUS_PENDING;
 		return reservation;
+	}
+
+	/** 결제 완료 → 예약확정 */
+	public void confirm() {
+		this.reservationStatus = STATUS_CONFIRMED;
 	}
 }

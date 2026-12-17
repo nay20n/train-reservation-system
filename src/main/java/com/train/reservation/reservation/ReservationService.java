@@ -153,13 +153,14 @@ public class ReservationService {
 
 	/**
 	 * 예약 상세
-	 * 1. 예약번호, 열차, 구간 (없는 예약이면 404 RESERVATION_NOT_FOUND)
+	 * 1. 예약번호, 열차, 구간 (없는 예약이거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND)
 	 * 2. 승객별 좌석, 예약 당시 운임, 승차권 상태 (결제 전이면 승차권 상태 null)
 	 * 3. 결제 정보 (결제 전이면 null)
 	 */
 	@Transactional(readOnly = true)
-	public ReservationDetailResponse getReservation(Integer reservationId) {
-		ReservationSummaryRow summary = reservationRepository.findSummaryById(reservationId)
+	public ReservationDetailResponse getReservation(Integer reservationId, Integer memberId) {
+		// 다른 회원의 예약은 있다는 사실도 알려주지 않으려고 없는 예약과 같이 404 (결제하기와 같은 방식)
+		ReservationSummaryRow summary = reservationRepository.findSummaryByIdAndMemberId(reservationId, memberId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
 
 		List<PassengerDetailResponse> passengers = reservationRepository.findPassengers(reservationId).stream()

@@ -76,6 +76,31 @@ class ReservationRepositoryTest {
 	}
 
 	@Test
+	@DisplayName("결제용 잠금 조회(FOR UPDATE): 예약을 읽어오고, 없는 예약이면 빈 값")
+	void findByIdForUpdate() {
+		Reservation saved = save("R20991231-0001");
+
+		Reservation found = reservationRepository.findByIdForUpdate(saved.getReservationId()).orElseThrow();
+		assertThat(found.getMemberId()).isEqualTo(memberId);
+		assertThat(found.getReservationStatus()).isEqualTo("예약대기");
+
+		assertThat(reservationRepository.findByIdForUpdate(-1)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("예약확정으로 바꿔 저장하면 UPDATE 된다 (새 행이 생기지 않음)")
+	void confirmAndSave() {
+		Reservation saved = save("R20991231-0001");
+
+		saved.confirm();
+		reservationRepository.save(saved);
+
+		assertThat(reservationRepository.findById(saved.getReservationId()).orElseThrow().getReservationStatus())
+				.isEqualTo("예약확정");
+		assertThat(reservationRepository.findMaxReservationCode("R20991231-")).isEqualTo("R20991231-0001");
+	}
+
+	@Test
 	@DisplayName("내 예약 목록: 예약 1건당 1행, 승객 수·총액 합계, 역 이름·시간, 최근 예약이 먼저")
 	void findSummariesByMemberId() {
 		// given: 운행 101 서울(1) 06:00 → 부산(4) 08:40, 일반실 2명 / 운행 101 서울 → 대전(2) 06:58, 특실 1명 (나중에 예약)
@@ -114,18 +139,19 @@ class ReservationRepositoryTest {
 	}
 
 	@Test
-	@DisplayName("예약 상세 윗부분: 예약 ID로 한 건, 없는 예약이면 빈 값")
+	@DisplayName("예약 상세 윗부분: 그 회원의 예약이면 한 건, 없는 예약이거나 다른 회원의 예약이면 빈 값")
 	void findSummaryById() {
 		Integer reservationId = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약대기",
 				4, 141, "59800.00", 110, 111);
 
-		ReservationSummaryRow row = reservationRepository.findSummaryById(reservationId).orElseThrow();
+		ReservationSummaryRow row = reservationRepository.findSummaryByIdAndMemberId(reservationId, memberId).orElseThrow();
 		assertThat(row.reservationCode()).isEqualTo("R20991231-0001");
 		assertThat(row.trainNo()).isEqualTo("KTX 001");
 		assertThat(row.departureTime()).isEqualTo(LocalTime.of(6, 0));
 		assertThat(row.arrivalStationName()).isEqualTo("부산");
 
-		assertThat(reservationRepository.findSummaryById(-1)).isEmpty();
+		assertThat(reservationRepository.findSummaryByIdAndMemberId(-1, memberId)).isEmpty();
+		assertThat(reservationRepository.findSummaryByIdAndMemberId(reservationId, -1)).isEmpty(); // 다른 회원
 	}
 
 	@Test

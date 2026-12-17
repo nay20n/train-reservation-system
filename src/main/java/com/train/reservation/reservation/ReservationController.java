@@ -54,13 +54,15 @@ public class ReservationController {
 	}
 
 	/**
-	 * 9. 예약 상세  GET /api/reservations/{reservationId}
+	 * 9. 예약 상세  GET /api/reservations/{reservationId}?memberId=1
 	 * 성공 200 { "reservationId": 5001, ..., "passengers": [ ... ], "payment": { ... } }, 결제 전이면 payment 는 null
-	 * 없는 예약이면 404 RESERVATION_NOT_FOUND, 숫자가 아니면 400 INVALID_INPUT
+	 * 없는 예약이거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND
+	 * memberId 가 빠지거나 ID가 숫자가 아니면 400 INVALID_INPUT
 	 */
 	@GetMapping("/reservations/{reservationId}")
 	public ResponseEntity<ReservationDetailResponse> getReservation(
-			@PathVariable("reservationId") Integer reservationId) {
-		return ResponseEntity.ok(reservationService.getReservation(reservationId));
+			@PathVariable("reservationId") Integer reservationId,
+			@RequestParam("memberId") Integer memberId) {
+		return ResponseEntity.ok(reservationService.getReservation(reservationId, memberId));
 	}
 }

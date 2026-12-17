@@ -300,14 +300,14 @@ class ReservationServiceTest {
 	@Test
 	@DisplayName("예약 상세(결제 후): 예약 정보 + 승객별 좌석·운임·승차권 + 결제 정보, 금액은 소수점 없이")
 	void getReservationPaid() {
-		given(reservationRepository.findSummaryById(5001)).willReturn(Optional.of(summary("예약확정")));
+		given(reservationRepository.findSummaryByIdAndMemberId(5001, 1)).willReturn(Optional.of(summary("예약확정")));
 		given(reservationRepository.findPassengers(5001)).willReturn(List.of(
 				new ReservationPassengerRow("홍길동", 2, "1A", "일반실", new BigDecimal("59800.00"), "발권"),
 				new ReservationPassengerRow("김철수", 1, "1A", "특실", new BigDecimal("83700.00"), "발권")));
 		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001))
 				.willReturn(Optional.of(payment("카드", "143500.00", "결제완료")));
 
-		ReservationDetailResponse result = reservationService.getReservation(5001);
+		ReservationDetailResponse result = reservationService.getReservation(5001, 1);
 
 		assertThat(result.reservationId()).isEqualTo(5001);
 		assertThat(result.reservationCode()).isEqualTo("R20261201-0001");
@@ -331,12 +331,12 @@ class ReservationServiceTest {
 	@Test
 	@DisplayName("예약 상세(결제 전): payment 는 null, 승차권 상태도 null")
 	void getReservationNotPaid() {
-		given(reservationRepository.findSummaryById(5001)).willReturn(Optional.of(summary("예약대기")));
+		given(reservationRepository.findSummaryByIdAndMemberId(5001, 1)).willReturn(Optional.of(summary("예약대기")));
 		given(reservationRepository.findPassengers(5001)).willReturn(List.of(
 				new ReservationPassengerRow("홍길동", 2, "1A", "일반실", new BigDecimal("59800.00"), null)));
 		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001)).willReturn(Optional.empty());
 
-		ReservationDetailResponse result = reservationService.getReservation(5001);
+		ReservationDetailResponse result = reservationService.getReservation(5001, 1);
 
 		assertThat(result.reservationStatus()).isEqualTo("예약대기");
 		assertThat(result.passengers().get(0).ticketStatus()).isNull();
@@ -344,11 +344,12 @@ class ReservationServiceTest {
 	}
 
 	@Test
-	@DisplayName("없는 예약이면 404 RESERVATION_NOT_FOUND, 승객·결제는 조회하지 않는다")
+	@DisplayName("없는 예약이거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND, 승객·결제는 조회하지 않는다")
 	void reservationNotFound() {
-		given(reservationRepository.findSummaryById(999)).willReturn(Optional.empty());
+		// 쿼리가 예약 ID와 회원 ID를 같이 조건으로 걸어서, 다른 회원의 예약도 빈 값이 된다
+		given(reservationRepository.findSummaryByIdAndMemberId(5001, 2)).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> reservationService.getReservation(999))
+		assertThatThrownBy(() -> reservationService.getReservation(5001, 2))
 				.isInstanceOf(BusinessException.class)
 				.extracting("errorCode")
 				.isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);

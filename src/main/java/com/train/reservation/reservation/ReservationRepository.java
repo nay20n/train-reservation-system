@@ -25,6 +25,14 @@ public interface ReservationRepository extends ListCrudRepository<Reservation, I
 	String findMaxReservationCode(@Param("prefix") String prefix);
 
 	/**
+	 * 결제하기: 예약 한 건을 잠그고 읽는다 (SELECT ... FOR UPDATE)
+	 * 같은 예약을 결제하는 다른 요청(결제 버튼 두 번 클릭 등)은 이 트랜잭션이 끝날 때까지 기다린다.
+	 * → 결제가 두 번 생기지 않는다.
+	 */
+	@Query("SELECT * FROM reservation WHERE reservation_id = :reservationId FOR UPDATE")
+	Optional<Reservation> findByIdForUpdate(@Param("reservationId") Integer reservationId);
+
+	/**
 	 * 예약 요약 조회의 공통 부분 (내 예약 목록, 예약 상세가 같이 쓴다). 예약 1건 = 1행
 	 * 한 예약의 승객들은 모두 같은 운행·구간이라 운행, 역 정보는 예약상세 어느 행에서 읽어도 같다.
 	 * 출발시간은 출발역 정차정보의 departure_time, 도착시간은 도착역 정차정보의 arrival_time
@@ -67,11 +75,15 @@ public interface ReservationRepository extends ListCrudRepository<Reservation, I
 			+ " ORDER BY r.reservation_date DESC, r.reservation_id DESC")
 	List<ReservationSummaryRow> findSummariesByMemberId(@Param("memberId") Integer memberId);
 
-	/** 9. 예약 상세의 윗부분(예약번호, 열차, 구간): 없는 예약이면 빈 값 */
+	/**
+	 * 9. 예약 상세의 윗부분(예약번호, 열차, 구간)
+	 * 그 회원의 예약일 때만 나온다. 없는 예약이거나 다른 회원의 예약이면 빈 값
+	 */
 	@Query(SUMMARY_SELECT
-			+ " WHERE r.reservation_id = :reservationId "
+			+ " WHERE r.reservation_id = :reservationId AND r.member_id = :memberId "
 			+ SUMMARY_GROUP_BY)
-	Optional<ReservationSummaryRow> findSummaryById(@Param("reservationId") Integer reservationId);
+	Optional<ReservationSummaryRow> findSummaryByIdAndMemberId(
+			@Param("reservationId") Integer reservationId, @Param("memberId") Integer memberId);
 
 	/**
 	 * 9. 예약 상세의 승객 목록: 승객 이름, 좌석, 예약 당시 운임, 승차권 상태 (예약상세 순서대로)

@@ -19,6 +19,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // Spring Data JDBC가 DB에서 읽어올 때 사용
 public class Payment {
 
+	/** 결제 완료 상태 (실제 결제 연동 없이 요청이 오면 바로 완료) */
+	public static final String STATUS_PAID = "결제완료";
+
 	@Id
 	private Integer paymentId;         // payment_id: 결제 식별자
 	private Integer reservationId;     // reservation_id: 예약 식별자 (FK)
@@ -26,4 +29,19 @@ public class Payment {
 	private String paymentMethod;      // payment_method: 결제수단
 	private String paymentStatus;      // payment_status: 결제상태
 	private LocalDateTime paidAt;      // paid_at: 결제완료일시
+
+	/**
+	 * 결제하기용 생성 메서드. 바로 결제완료 상태로 만든다.
+	 * paymentId는 비워두면 save() 할 때 DB가 번호를 붙여준다.
+	 */
+	public static Payment complete(Integer reservationId, BigDecimal paymentAmount, String paymentMethod,
+			LocalDateTime paidAt) {
+		Payment payment = new Payment();
+		payment.reservationId = reservationId;
+		payment.paymentAmount = paymentAmount;
+		payment.paymentMethod = paymentMethod;
+		payment.paymentStatus = STATUS_PAID;
+		payment.paidAt = paidAt;
+		return payment;
+	}
 }
