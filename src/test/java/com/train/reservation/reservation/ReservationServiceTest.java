@@ -35,7 +35,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
 import com.train.reservation.member.MemberRepository;
+import com.train.reservation.payment.Payment;
+import com.train.reservation.payment.PaymentRepository;
 import com.train.reservation.reservation.dto.PassengerRequest;
+import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
 import com.train.reservation.reservation.dto.ReservationSummaryResponse;
@@ -65,6 +68,7 @@ class ReservationServiceTest {
 	@Mock ReservationRepository reservationRepository;
 	@Mock PassengerRepository passengerRepository;
 	@Mock ReservationDetailRepository reservationDetailRepository;
+	@Mock PaymentRepository paymentRepository;
 	@Mock JdbcAggregateOperations jdbcAggregateOperations;
 
 	@InjectMocks
@@ -293,6 +297,66 @@ class ReservationServiceTest {
 		assertThat(reservationService.getMyReservations(1)).isEmpty();
 	}
 
+	@Test
+	@DisplayName("예약 상세(결제 후): 예약 정보 + 승객별 좌석·운임·승차권 + 결제 정보, 금액은 소수점 없이")
+	void getReservationPaid() {
+		given(reservationRepository.findSummaryById(5001)).willReturn(Optional.of(summary("예약확정")));
+		given(reservationRepository.findPassengers(5001)).willReturn(List.of(
+				new ReservationPassengerRow("홍길동", 2, "1A", "일반실", new BigDecimal("59800.00"), "발권"),
+				new ReservationPassengerRow("김철수", 1, "1A", "특실", new BigDecimal("83700.00"), "발권")));
+		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001))
+				.willReturn(Optional.of(payment("카드", "143500.00", "결제완료")));
+
+		ReservationDetailResponse result = reservationService.getReservation(5001);
+
+		assertThat(result.reservationId()).isEqualTo(5001);
+		assertThat(result.reservationCode()).isEqualTo("R20261201-0001");
+		assertThat(result.reservationStatus()).isEqualTo("예약확정");
+		assertThat(result.trainNo()).isEqualTo("KTX 001");
+		assertThat(result.departureTime()).isEqualTo(LocalTime.of(6, 0));
+		assertThat(result.arrivalStationName()).isEqualTo("부산");
+
+		assertThat(result.passengers()).extracting("passengerName").containsExactly("홍길동", "김철수");
+		assertThat(result.passengers().get(1).seatClass()).isEqualTo("특실");
+		assertThat(result.passengers().get(1).fareAmount()).isEqualByComparingTo("83700");
+		assertThat(result.passengers().get(1).fareAmount().scale()).isZero();
+		assertThat(result.passengers().get(1).ticketStatus()).isEqualTo("발권");
+
+		assertThat(result.payment().paymentMethod()).isEqualTo("카드");
+		assertThat(result.payment().paymentAmount()).isEqualByComparingTo("143500");
+		assertThat(result.payment().paymentAmount().scale()).isZero();
+		assertThat(result.payment().paymentStatus()).isEqualTo("결제완료");
+	}
+
+	@Test
+	@DisplayName("예약 상세(결제 전): payment 는 null, 승차권 상태도 null")
+	void getReservationNotPaid() {
+		given(reservationRepository.findSummaryById(5001)).willReturn(Optional.of(summary("예약대기")));
+		given(reservationRepository.findPassengers(5001)).willReturn(List.of(
+				new ReservationPassengerRow("홍길동", 2, "1A", "일반실", new BigDecimal("59800.00"), null)));
+		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001)).willReturn(Optional.empty());
+
+		ReservationDetailResponse result = reservationService.getReservation(5001);
+
+		assertThat(result.reservationStatus()).isEqualTo("예약대기");
+		assertThat(result.passengers().get(0).ticketStatus()).isNull();
+		assertThat(result.payment()).isNull();
+	}
+
+	@Test
+	@DisplayName("없는 예약이면 404 RESERVATION_NOT_FOUND, 승객·결제는 조회하지 않는다")
+	void reservationNotFound() {
+		given(reservationRepository.findSummaryById(999)).willReturn(Optional.empty());
+
+		assertThatThrownBy(() -> reservationService.getReservation(999))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode")
+				.isEqualTo(ErrorCode.RESERVATION_NOT_FOUND);
+
+		verify(reservationRepository, never()).findPassengers(any());
+		verifyNoInteractions(paymentRepository);
+	}
+
 	// ===== given 도우미 =====
 
 	/** 운행 잠금 → 회원 → 구간 확인까지 통과 */
@@ -383,6 +447,20 @@ class ReservationServiceTest {
 		ReflectionTestUtils.setField(fare, "seatClass", seatClass);
 		ReflectionTestUtils.setField(fare, "fareAmount", new BigDecimal(amount));
 		return fare;
+	}
+
+	/** 예약 5001: KTX 001 2026-12-01 서울 06:00 → 부산 08:40 */
+	private ReservationSummaryRow summary(String reservationStatus) {
+		return new ReservationSummaryRow(5001, "R20261201-0001", reservationStatus, "KTX 001", LocalDate.of(2026, 12, 1),
+				"서울", LocalTime.of(6, 0), "부산", LocalTime.of(8, 40), 2, new BigDecimal("143500.00"));
+	}
+
+	private Payment payment(String method, String amount, String status) {
+		Payment payment = BeanUtils.instantiateClass(Payment.class);
+		ReflectionTestUtils.setField(payment, "paymentMethod", method);
+		ReflectionTestUtils.setField(payment, "paymentAmount", new BigDecimal(amount));
+		ReflectionTestUtils.setField(payment, "paymentStatus", status);
+		return payment;
 	}
 
 	/** save() 하면 DB가 ID를 붙여주는 것 흉내 */

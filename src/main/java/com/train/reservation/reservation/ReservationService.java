@@ -19,7 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
 import com.train.reservation.member.MemberRepository;
+import com.train.reservation.payment.PaymentRepository;
+import com.train.reservation.reservation.dto.PassengerDetailResponse;
 import com.train.reservation.reservation.dto.PassengerRequest;
+import com.train.reservation.reservation.dto.PaymentInfoResponse;
+import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
 import com.train.reservation.reservation.dto.ReservationSummaryResponse;
@@ -55,6 +59,7 @@ public class ReservationService {
 	private final ReservationRepository reservationRepository;
 	private final PassengerRepository passengerRepository;
 	private final ReservationDetailRepository reservationDetailRepository;
+	private final PaymentRepository paymentRepository;
 	private final JdbcAggregateOperations jdbcAggregateOperations;
 
 	/**
@@ -144,6 +149,28 @@ public class ReservationService {
 		return reservationRepository.findSummariesByMemberId(memberId).stream()
 				.map(ReservationSummaryResponse::from)
 				.toList();
+	}
+
+	/**
+	 * 예약 상세
+	 * 1. 예약번호, 열차, 구간 (없는 예약이면 404 RESERVATION_NOT_FOUND)
+	 * 2. 승객별 좌석, 예약 당시 운임, 승차권 상태 (결제 전이면 승차권 상태 null)
+	 * 3. 결제 정보 (결제 전이면 null)
+	 */
+	@Transactional(readOnly = true)
+	public ReservationDetailResponse getReservation(Integer reservationId) {
+		ReservationSummaryRow summary = reservationRepository.findSummaryById(reservationId)
+				.orElseThrow(() -> new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+
+		List<PassengerDetailResponse> passengers = reservationRepository.findPassengers(reservationId).stream()
+				.map(PassengerDetailResponse::from)
+				.toList();
+
+		PaymentInfoResponse payment = paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(reservationId)
+				.map(PaymentInfoResponse::from)
+				.orElse(null);
+
+		return ReservationDetailResponse.of(summary, passengers, payment);
 	}
 
 	/** 운행이 출발역, 도착역에 모두 서고, 출발역이 도착역보다 먼저인지 */

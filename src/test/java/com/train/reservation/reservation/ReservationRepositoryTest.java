@@ -113,6 +113,50 @@ class ReservationRepositoryTest {
 		assertThat(reservationRepository.findSummariesByMemberId(memberId)).isEmpty();
 	}
 
+	@Test
+	@DisplayName("예약 상세 윗부분: 예약 ID로 한 건, 없는 예약이면 빈 값")
+	void findSummaryById() {
+		Integer reservationId = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약대기",
+				4, 141, "59800.00", 110, 111);
+
+		ReservationSummaryRow row = reservationRepository.findSummaryById(reservationId).orElseThrow();
+		assertThat(row.reservationCode()).isEqualTo("R20991231-0001");
+		assertThat(row.trainNo()).isEqualTo("KTX 001");
+		assertThat(row.departureTime()).isEqualTo(LocalTime.of(6, 0));
+		assertThat(row.arrivalStationName()).isEqualTo("부산");
+
+		assertThat(reservationRepository.findSummaryById(-1)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("예약 상세 승객 목록: 좌석·운임은 예약상세 순서대로, 승차권이 있으면 상태, 없으면 null")
+	void findPassengers() {
+		// given: 좌석 110(2호차 1A 일반실), 111(2호차 1B) 예약 → 첫 번째 승객만 승차권 발급
+		Integer reservationId = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약확정",
+				4, 141, "59800.00", 110, 111);
+		Integer firstDetailId = jdbcTemplate.queryForObject(
+				"SELECT MIN(reservation_detail_id) FROM reservation_detail WHERE reservation_id = ?",
+				Integer.class, reservationId);
+		jdbcTemplate.update("INSERT INTO ticket (reservation_detail_id, issued_at, ticket_status) VALUES (?, NOW(), '발권')",
+				firstDetailId);
+
+		// when
+		List<ReservationPassengerRow> rows = reservationRepository.findPassengers(reservationId);
+
+		// then
+		assertThat(rows).hasSize(2);
+		ReservationPassengerRow first = rows.get(0);
+		assertThat(first.passengerName()).isEqualTo("test_승객");
+		assertThat(first.carNo()).isEqualTo(2);
+		assertThat(first.seatNo()).isEqualTo("1A");
+		assertThat(first.seatClass()).isEqualTo("일반실");
+		assertThat(first.fareAmount()).isEqualByComparingTo(new BigDecimal("59800"));
+		assertThat(first.ticketStatus()).isEqualTo("발권");
+
+		assertThat(rows.get(1).seatNo()).isEqualTo("1B");
+		assertThat(rows.get(1).ticketStatus()).isNull();
+	}
+
 	/** 운행 101, 서울(1) → arrivalStationId 예약 1건 + 좌석마다 승객·예약상세. 예약 ID를 돌려준다 */
 	private Integer saveWithDetails(String code, LocalDateTime reservationDate, String status,
 			int arrivalStationId, int fareId, String fareAmount, int... seatIds) {

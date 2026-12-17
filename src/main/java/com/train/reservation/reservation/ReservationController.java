@@ -5,12 +5,14 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
 import com.train.reservation.reservation.dto.ReservationSummaryResponse;
@@ -19,7 +21,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 예약 API (API명세 6. 예약하기, 8. 내 예약 목록)
+ * 예약 API (API명세 6. 예약하기, 8. 내 예약 목록, 9. 예약 상세)
  */
 @RestController
 @RequestMapping("/api")
@@ -49,5 +51,16 @@ public class ReservationController {
 	public ResponseEntity<List<ReservationSummaryResponse>> getMyReservations(
 			@RequestParam("memberId") Integer memberId) {
 		return ResponseEntity.ok(reservationService.getMyReservations(memberId));
+	}
+
+	/**
+	 * 9. 예약 상세  GET /api/reservations/{reservationId}
+	 * 성공 200 { "reservationId": 5001, ..., "passengers": [ ... ], "payment": { ... } }, 결제 전이면 payment 는 null
+	 * 없는 예약이면 404 RESERVATION_NOT_FOUND, 숫자가 아니면 400 INVALID_INPUT
+	 */
+	@GetMapping("/reservations/{reservationId}")
+	public ResponseEntity<ReservationDetailResponse> getReservation(
+			@PathVariable("reservationId") Integer reservationId) {
+		return ResponseEntity.ok(reservationService.getReservation(reservationId));
 	}
 }

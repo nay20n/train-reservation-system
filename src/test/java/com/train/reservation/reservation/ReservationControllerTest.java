@@ -1,5 +1,6 @@
 package com.train.reservation.reservation;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,6 +24,9 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
+import com.train.reservation.reservation.dto.PassengerDetailResponse;
+import com.train.reservation.reservation.dto.PaymentInfoResponse;
+import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
 import com.train.reservation.reservation.dto.ReservationSummaryResponse;
@@ -164,6 +168,78 @@ class ReservationControllerTest {
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 
 		verifyNoInteractions(reservationService);
+	}
+
+	@Test
+	@DisplayName("예약 상세: 200, 명세의 필드 이름·형식 그대로 (승객 목록, 결제 정보 포함)")
+	void getReservation() throws Exception {
+		given(reservationService.getReservation(5001)).willReturn(detail("예약확정",
+				List.of(new PassengerDetailResponse("홍길동", 3, "1A", "일반실", new BigDecimal("59800"), "발권"),
+						new PassengerDetailResponse("김철수", 3, "1C", "일반실", new BigDecimal("59800"), "발권")),
+				new PaymentInfoResponse("카드", new BigDecimal("119600"), "결제완료")));
+
+		mockMvc.perform(get("/api/reservations/5001"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.reservationId").value(5001))
+				.andExpect(jsonPath("$.reservationCode").value("R20261201-0001"))
+				.andExpect(jsonPath("$.reservationStatus").value("예약확정"))
+				.andExpect(jsonPath("$.trainNo").value("KTX 001"))
+				.andExpect(jsonPath("$.runDate").value("2026-12-01"))
+				.andExpect(jsonPath("$.departureStationName").value("서울"))
+				.andExpect(jsonPath("$.departureTime").value("06:00"))
+				.andExpect(jsonPath("$.arrivalStationName").value("부산"))
+				.andExpect(jsonPath("$.arrivalTime").value("08:40"))
+				.andExpect(jsonPath("$.passengers.length()").value(2))
+				.andExpect(jsonPath("$.passengers[0].passengerName").value("홍길동"))
+				.andExpect(jsonPath("$.passengers[0].carNo").value(3))
+				.andExpect(jsonPath("$.passengers[0].seatNo").value("1A"))
+				.andExpect(jsonPath("$.passengers[0].seatClass").value("일반실"))
+				.andExpect(jsonPath("$.passengers[0].fareAmount").value(59800))
+				.andExpect(jsonPath("$.passengers[0].ticketStatus").value("발권"))
+				.andExpect(jsonPath("$.payment.paymentMethod").value("카드"))
+				.andExpect(jsonPath("$.payment.paymentAmount").value(119600))
+				.andExpect(jsonPath("$.payment.paymentStatus").value("결제완료"));
+	}
+
+	@Test
+	@DisplayName("예약 상세(결제 전): payment 와 ticketStatus 가 null 로 나간다")
+	void getReservationNotPaid() throws Exception {
+		given(reservationService.getReservation(5001)).willReturn(detail("예약대기",
+				List.of(new PassengerDetailResponse("홍길동", 3, "1A", "일반실", new BigDecimal("59800"), null)),
+				null));
+
+		mockMvc.perform(get("/api/reservations/5001"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.reservationStatus").value("예약대기"))
+				.andExpect(jsonPath("$.passengers[0].ticketStatus").value(nullValue()))
+				.andExpect(jsonPath("$.payment").value(nullValue()));
+	}
+
+	@Test
+	@DisplayName("없는 예약이면 404 RESERVATION_NOT_FOUND")
+	void reservationNotFound() throws Exception {
+		given(reservationService.getReservation(999)).willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+
+		mockMvc.perform(get("/api/reservations/999"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+	}
+
+	@Test
+	@DisplayName("예약 ID가 숫자가 아니면 400 INVALID_INPUT")
+	void wrongReservationId() throws Exception {
+		mockMvc.perform(get("/api/reservations/abc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		verifyNoInteractions(reservationService);
+	}
+
+	/** 예약 5001: KTX 001 2026-12-01 서울 06:00 → 부산 08:40 */
+	private ReservationDetailResponse detail(String status, List<PassengerDetailResponse> passengers,
+			PaymentInfoResponse payment) {
+		return new ReservationDetailResponse(5001, "R20261201-0001", status, "KTX 001", LocalDate.of(2026, 12, 1),
+				"서울", LocalTime.of(6, 0), "부산", LocalTime.of(8, 40), passengers, payment);
 	}
 
 	@Test
