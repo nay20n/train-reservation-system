@@ -30,8 +30,8 @@ public enum ErrorCode {
 	ALREADY_PAID(HttpStatus.CONFLICT, "이미 결제된 예약입니다."),
 	RESERVATION_CANCELLED(HttpStatus.CONFLICT, "취소된 예약입니다."),
 	ALREADY_CANCELLED(HttpStatus.CONFLICT, "이미 취소된 예약입니다."),
-	RESERVATION_CLOSED(HttpStatus.CONFLICT, "출발 10분 전이 지나 예약·결제할 수 없습니다."),
-	ALREADY_DEPARTED(HttpStatus.CONFLICT, "이미 출발한 열차입니다.");
+	RESERVATION_CLOSED(HttpStatus.CONFLICT, "열차 출발 10분 전부터는 예약·결제할 수 없습니다."),
+	ALREADY_DEPARTED(HttpStatus.CONFLICT, "이미 출발한 열차는 취소할 수 없습니다.");
 
 	private final HttpStatus status;
 	private final String message;
