@@ -3,7 +3,7 @@
 </script>
 
 <template>
-  <section>
+  <section class="placeholder card">
     <h2>내 예약</h2>
     <p>준비 중인 화면이에요.</p>
   </section>
