@@ -39,7 +39,8 @@ function logout() {
   </header>
 
   <main class="main">
-    <RouterView />
+    <!-- 경로(예약 번호 등)가 바뀌면 화면을 새로 만든다. 주소의 ?조회조건 만 바뀔 때는 그대로 둔다 -->
+    <RouterView :key="$route.path" />
   </main>
 </template>
 
