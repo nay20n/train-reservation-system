@@ -84,4 +84,14 @@ class TrainRunRepositoryTest {
 		// then
 		assertThat(rows).extracting(TrainRunSearchRow::trainRunId).containsExactly(101, 102);
 	}
+
+	@Test
+	@DisplayName("예약용 잠금 조회(FOR UPDATE): 운행 101을 읽어온다, 없는 운행이면 빈 값")
+	void findByIdForUpdate() {
+		TrainRun trainRun = trainRunRepository.findByIdForUpdate(101).orElseThrow();
+
+		assertThat(trainRun.getTrainId()).isEqualTo(1);
+		assertThat(trainRun.getRunDate()).isEqualTo(DATE);
+		assertThat(trainRunRepository.findByIdForUpdate(999999)).isEmpty();
+	}
 }

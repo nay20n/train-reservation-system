@@ -18,10 +18,26 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED) // Spring Data JDBC가 DB에서 읽어올 때 사용
 public class Reservation {
 
+	/** 예약하기 직후 상태 (결제 전) */
+	public static final String STATUS_PENDING = "예약대기";
+
 	@Id
 	private Integer reservationId;          // reservation_id: 예약 식별자
 	private Integer memberId;               // member_id: 회원 식별자 (FK)
 	private String reservationCode;         // reservation_code: 예약번호
 	private LocalDateTime reservationDate;  // reservation_date: 예약생성일시
 	private String reservationStatus;       // reservation_status: 예약상태
+
+	/**
+	 * 예약하기용 생성 메서드.
+	 * reservationId는 비워두면 save() 할 때 DB가 번호를 붙여준다.
+	 */
+	public static Reservation create(Integer memberId, String reservationCode, LocalDateTime reservationDate) {
+		Reservation reservation = new Reservation();
+		reservation.memberId = memberId;
+		reservation.reservationCode = reservationCode;
+		reservation.reservationDate = reservationDate;
+		reservation.reservationStatus = STATUS_PENDING;
+		return reservation;
+	}
 }

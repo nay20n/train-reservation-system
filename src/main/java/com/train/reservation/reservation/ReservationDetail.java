@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Table;
 
+import com.train.reservation.train.Fare;
+
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,4 +31,23 @@ public class ReservationDetail {
 	private Integer arrivalStationId;     // arrival_station_id: 하차역 식별자 (FK)
 	private BigDecimal fareAmount;        // fare_amount: 예약 확정 운임
 	private String detailStatus;          // detail_status: 예약상세 상태
+
+	/**
+	 * 예약하기용 생성 메서드 (승객 1명 = 예약상세 1건).
+	 * 상태는 예약과 같은 '예약대기'로 시작한다.
+	 */
+	public static ReservationDetail create(Integer reservationId, Integer passengerId, Integer trainRunId,
+			Integer seatId, Fare fare) {
+		ReservationDetail detail = new ReservationDetail();
+		detail.reservationId = reservationId;
+		detail.passengerId = passengerId;
+		detail.trainRunId = trainRunId;
+		detail.seatId = seatId;
+		detail.fareId = fare.getFareId();
+		detail.departureStationId = fare.getDepartureStationId();
+		detail.arrivalStationId = fare.getArrivalStationId();
+		detail.fareAmount = fare.getFareAmount();
+		detail.detailStatus = Reservation.STATUS_PENDING;
+		return detail;
+	}
 }

@@ -2,6 +2,7 @@ package com.train.reservation.train;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.ListCrudRepository;
@@ -36,4 +37,12 @@ public interface TrainRunRepository extends ListCrudRepository<TrainRun, Integer
 			@Param("departureStationId") Integer departureStationId,
 			@Param("arrivalStationId") Integer arrivalStationId,
 			@Param("runDate") LocalDate runDate);
+
+	/**
+	 * 예약하기: 운행 한 건을 잠그고 읽는다 (SELECT ... FOR UPDATE)
+	 * 같은 운행을 예약하는 다른 요청은 이 트랜잭션이 끝날 때까지 기다린다.
+	 * → 두 사람이 같은 좌석을 동시에 예약해도 한 명만 성공한다.
+	 */
+	@Query("SELECT * FROM train_run WHERE train_run_id = :trainRunId FOR UPDATE")
+	Optional<TrainRun> findByIdForUpdate(@Param("trainRunId") Integer trainRunId);
 }
