@@ -20,11 +20,21 @@ async function request(method, url, body) {
   try {
     res = await fetch(url, options)
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없습니다.')
+    throw new ApiError(0, 'NETWORK_ERROR', '서버에 연결할 수 없어요. 인터넷 연결이나 서버 상태를 확인해 주세요.')
   }
 
   const text = await res.text()
-  const data = text ? JSON.parse(text) : null
+  let data = null
+  try {
+    data = text ? JSON.parse(text) : null
+  } catch {
+    data = null // JSON이 아닌 응답 (프록시 오류 페이지 등)
+  }
+
+  // 개발 서버(vite)는 백엔드(8080)가 꺼져 있으면 502를 돌려준다
+  if ([502, 503, 504].includes(res.status) && !data?.code) {
+    throw new ApiError(res.status, 'NETWORK_ERROR', '서버에 연결할 수 없어요. 백엔드 서버가 켜져 있는지 확인해 주세요.')
+  }
 
   if (!res.ok) {
     throw new ApiError(res.status, data?.code ?? 'UNKNOWN_ERROR', data?.message ?? '요청을 처리하지 못했습니다.')
