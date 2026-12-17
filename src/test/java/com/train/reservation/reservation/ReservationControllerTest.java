@@ -2,6 +2,7 @@ package com.train.reservation.reservation;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -21,9 +22,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
+import com.train.reservation.reservation.dto.CancelRequest;
+import com.train.reservation.reservation.dto.CancelResponse;
 import com.train.reservation.reservation.dto.PassengerDetailResponse;
 import com.train.reservation.reservation.dto.PaymentInfoResponse;
 import com.train.reservation.reservation.dto.ReservationDetailResponse;
@@ -42,6 +46,9 @@ class ReservationControllerTest {
 
 	@MockitoBean
 	ReservationService reservationService;
+
+	@MockitoBean
+	ReservationCancelService reservationCancelService;
 
 	/** 명세의 요청 예시 그대로 */
 	static final String REQUEST = """
@@ -243,6 +250,62 @@ class ReservationControllerTest {
 			PaymentInfoResponse payment) {
 		return new ReservationDetailResponse(5001, "R20261201-0001", status, "KTX 001", LocalDate.of(2026, 12, 1),
 				"서울", LocalTime.of(6, 0), "부산", LocalTime.of(8, 40), passengers, payment);
+	}
+
+	@Test
+	@DisplayName("예약 취소: 200, 예약취소 상태와 환불 금액")
+	void cancel() throws Exception {
+		given(reservationCancelService.cancel(eq(5001), any(CancelRequest.class)))
+				.willReturn(new CancelResponse("예약취소", new BigDecimal("59800")));
+
+		cancel(5001, "{ \"memberId\": 1 }")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.reservationStatus").value("예약취소"))
+				.andExpect(jsonPath("$.refundAmount").value(59800));
+	}
+
+	@Test
+	@DisplayName("예약 취소에 memberId 가 없으면 400 INVALID_INPUT")
+	void cancelWithoutMemberId() throws Exception {
+		cancel(5001, "{}")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+		verifyNoInteractions(reservationCancelService);
+	}
+
+	@Test
+	@DisplayName("예약 취소 실패: 404 RESERVATION_NOT_FOUND, 409 ALREADY_CANCELLED, 409 ALREADY_DEPARTED")
+	void cancelErrors() throws Exception {
+		given(reservationCancelService.cancel(eq(1), any(CancelRequest.class)))
+				.willThrow(new BusinessException(ErrorCode.RESERVATION_NOT_FOUND));
+		given(reservationCancelService.cancel(eq(2), any(CancelRequest.class)))
+				.willThrow(new BusinessException(ErrorCode.ALREADY_CANCELLED));
+		given(reservationCancelService.cancel(eq(3), any(CancelRequest.class)))
+				.willThrow(new BusinessException(ErrorCode.ALREADY_DEPARTED));
+
+		cancel(1, "{ \"memberId\": 1 }").andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("RESERVATION_NOT_FOUND"));
+		cancel(2, "{ \"memberId\": 1 }").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("ALREADY_CANCELLED"));
+		cancel(3, "{ \"memberId\": 1 }").andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("ALREADY_DEPARTED"));
+	}
+
+	private ResultActions cancel(int reservationId, String body) throws Exception {
+		return mockMvc.perform(post("/api/reservations/" + reservationId + "/cancel")
+				.contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	@Test
+	@DisplayName("예약하기: 출발 10분 전이 지났으면 409 RESERVATION_CLOSED")
+	void reservationClosed() throws Exception {
+		given(reservationService.reserve(any(ReservationRequest.class)))
+				.willThrow(new BusinessException(ErrorCode.RESERVATION_CLOSED));
+
+		mockMvc.perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(REQUEST))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("RESERVATION_CLOSED"));
 	}
 
 	@Test

@@ -15,6 +15,7 @@ import com.train.reservation.reservation.Reservation;
 import com.train.reservation.reservation.ReservationDetail;
 import com.train.reservation.reservation.ReservationDetailRepository;
 import com.train.reservation.reservation.ReservationRepository;
+import com.train.reservation.reservation.ReservationTimePolicy;
 import com.train.reservation.reservation.Ticket;
 import com.train.reservation.reservation.TicketRepository;
 
@@ -33,6 +34,7 @@ public class PaymentService {
 	 * 결제하기 (실제 결제 연동 없이, 요청이 오면 결제 완료로 처리)
 	 * 1. 예약을 잠그고 읽는다. 없거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND
 	 * 2. 취소된 예약이면 409 RESERVATION_CANCELLED, 이미 결제했으면 409 ALREADY_PAID
+	 *    출발 10분 전이 지났으면 409 RESERVATION_CLOSED (곧 자동 취소된다)
 	 * 3. 금액 = 예약할 때 확정된 승객별 운임(reservation_detail.fare_amount)의 합
 	 * 4. payment 저장(결제완료) → 예약, 예약상세를 예약확정으로 → 승객마다 승차권 발급
 	 */
@@ -51,6 +53,10 @@ public class PaymentService {
 		if (Reservation.STATUS_CONFIRMED.equals(reservation.getReservationStatus())) {
 			throw new BusinessException(ErrorCode.ALREADY_PAID);
 		}
+		LocalDateTime now = LocalDateTime.now();
+		if (ReservationTimePolicy.isClosed(reservationRepository.findDepartureAt(reservationId), now)) {
+			throw new BusinessException(ErrorCode.RESERVATION_CLOSED);
+		}
 
 		// 3. 금액: 운임표(fare)가 그 사이 바뀌었어도 예약할 때 금액 그대로
 		List<ReservationDetail> details =
@@ -60,7 +66,6 @@ public class PaymentService {
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
 
 		// 4. 저장
-		LocalDateTime now = LocalDateTime.now();
 		Payment payment = paymentRepository.save(
 				Payment.complete(reservationId, amount, request.paymentMethod(), now));
 

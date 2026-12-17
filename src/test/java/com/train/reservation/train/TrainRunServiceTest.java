@@ -2,6 +2,8 @@ package com.train.reservation.train;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -44,7 +46,7 @@ class TrainRunServiceTest {
 	@DisplayName("열차 조회 성공: 모든 운행에 같은 구간 운임을 붙이고, 금액의 소수점(.00)을 없앤다")
 	void searchSuccess() {
 		// given
-		given(trainRunRepository.searchRuns(1, 4, DATE)).willReturn(List.of(
+		given(trainRunRepository.searchRuns(eq(1), eq(4), eq(DATE), any())).willReturn(List.of(
 				new TrainRunSearchRow(101, "KTX 001", "KTX", LocalTime.of(6, 0), LocalTime.of(8, 40)),
 				new TrainRunSearchRow(102, "KTX 003", "KTX", LocalTime.of(9, 0), LocalTime.of(11, 40))));
 		given(fareRepository.findByDepartureStationIdAndArrivalStationIdOrderByFareAmountAsc(1, 4)).willReturn(List.of(
@@ -76,7 +78,7 @@ class TrainRunServiceTest {
 	@Test
 	@DisplayName("운행이 없으면 빈 목록이고, 운임은 조회하지 않는다")
 	void searchEmpty() {
-		given(trainRunRepository.searchRuns(1, 4, DATE)).willReturn(List.of());
+		given(trainRunRepository.searchRuns(eq(1), eq(4), eq(DATE), any())).willReturn(List.of());
 
 		List<TrainRunResponse> result = trainRunService.searchTrainRuns(1, 4, DATE);
 

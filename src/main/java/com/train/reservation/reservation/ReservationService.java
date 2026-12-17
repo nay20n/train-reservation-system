@@ -67,6 +67,7 @@ public class ReservationService {
 	 * 1. 같은 좌석을 두 번 골랐거나 출발역 = 도착역이면 400 INVALID_INPUT
 	 * 2. 운행을 잠그고 읽는다. 없으면 404 TRAIN_RUN_NOT_FOUND
 	 * 3. 회원, 구간, 좌석, 운임이 올바른지 확인 (명세 표에 없는 잘못된 요청은 모두 400 INVALID_INPUT)
+	 *    출발 10분 전이 지났으면 409 RESERVATION_CLOSED
 	 * 4. 이 운행에서 이미 예약된 좌석이 있으면 409 SEAT_ALREADY_RESERVED
 	 * 5. reservation → 승객마다 passenger, reservation_detail 저장
 	 * 6. 금액은 좌석 등급별 구간 운임의 합
@@ -97,7 +98,16 @@ public class ReservationService {
 		if (!memberRepository.existsById(request.memberId())) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
-		validateSection(trainRun.getTrainRunId(), request.departureStationId(), request.arrivalStationId());
+		TrainStop departure = validateSection(
+				trainRun.getTrainRunId(), request.departureStationId(), request.arrivalStationId());
+
+		// 출발 10분 전이 지났으면 예약 마감
+		LocalDateTime now = LocalDateTime.now();
+		LocalDateTime departureAt = LocalDateTime.of(trainRun.getRunDate(), departure.getDepartureTime());
+		if (ReservationTimePolicy.isClosed(departureAt, now)) {
+			throw new BusinessException(ErrorCode.RESERVATION_CLOSED);
+		}
+
 		Map<Integer, Seat> seatById = findSeats(trainRun, seatIds);
 
 		// 4. 이미 예약된 좌석
@@ -121,7 +131,7 @@ public class ReservationService {
 		}
 
 		// 5. 저장
-		Reservation reservation = saveWithNewCode(request.memberId(), LocalDateTime.now());
+		Reservation reservation = saveWithNewCode(request.memberId(), now);
 		BigDecimal totalAmount = BigDecimal.ZERO;
 		for (int i = 0; i < passengers.size(); i++) {
 			PassengerRequest p = passengers.get(i);
@@ -174,8 +184,8 @@ public class ReservationService {
 		return ReservationDetailResponse.of(summary, passengers, payment);
 	}
 
-	/** 운행이 출발역, 도착역에 모두 서고, 출발역이 도착역보다 먼저인지 */
-	private void validateSection(Integer trainRunId, Integer departureStationId, Integer arrivalStationId) {
+	/** 운행이 출발역, 도착역에 모두 서고, 출발역이 도착역보다 먼저인지. 출발역 정차정보를 돌려준다 */
+	private TrainStop validateSection(Integer trainRunId, Integer departureStationId, Integer arrivalStationId) {
 		TrainStop departure = trainStopRepository.findByTrainRunIdAndStationId(trainRunId, departureStationId)
 				.orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT));
 		TrainStop arrival = trainStopRepository.findByTrainRunIdAndStationId(trainRunId, arrivalStationId)
@@ -183,6 +193,7 @@ public class ReservationService {
 		if (departure.getStopOrder() >= arrival.getStopOrder()) {
 			throw new BusinessException(ErrorCode.INVALID_INPUT);
 		}
+		return departure;
 	}
 
 	/** 좌석이 모두 있고, 이 운행의 열차 좌석이고, 고장·점검이 아닌지 */

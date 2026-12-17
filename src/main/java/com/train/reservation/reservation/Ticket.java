@@ -20,6 +20,8 @@ public class Ticket {
 
 	/** 결제하면 발급되는 상태 */
 	public static final String STATUS_ISSUED = "발권";
+	/** 예약을 취소하면 바뀌는 상태 */
+	public static final String STATUS_CANCELLED = "취소";
 
 	@Id
 	private Integer ticketId;             // ticket_id: 승차권 식별자
@@ -37,5 +39,10 @@ public class Ticket {
 		ticket.issuedAt = issuedAt;
 		ticket.ticketStatus = STATUS_ISSUED;
 		return ticket;
+	}
+
+	/** 예약 취소 → 승차권 취소 */
+	public void cancel() {
+		this.ticketStatus = STATUS_CANCELLED;
 	}
 }

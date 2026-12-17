@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -56,6 +57,7 @@ class PaymentServiceTest {
 		Reservation reservation = reservation(1, "예약대기");
 		List<ReservationDetail> details = List.of(detail(7001, "59800.00"), detail(7002, "83700.00"));
 		given(reservationRepository.findByIdForUpdate(5001)).willReturn(Optional.of(reservation));
+		given(reservationRepository.findDepartureAt(5001)).willReturn(LocalDateTime.now().plusDays(30));
 		given(reservationDetailRepository.findByReservationIdOrderByReservationDetailIdAsc(5001)).willReturn(details);
 		given(paymentRepository.save(any(Payment.class))).willAnswer(invocation -> {
 			Payment payment = invocation.getArgument(0);
@@ -128,6 +130,16 @@ class PaymentServiceTest {
 		given(reservationRepository.findByIdForUpdate(5001)).willReturn(Optional.of(reservation(1, "예약확정")));
 
 		assertError(5001, new PaymentRequest(1, "계좌이체"), ErrorCode.ALREADY_PAID);
+		assertNothingSaved();
+	}
+
+	@Test
+	@DisplayName("출발 10분 전이 지났으면 409 RESERVATION_CLOSED, 아무것도 저장하지 않는다")
+	void paymentClosed() {
+		given(reservationRepository.findByIdForUpdate(5001)).willReturn(Optional.of(reservation(1, "예약대기")));
+		given(reservationRepository.findDepartureAt(5001)).willReturn(LocalDateTime.now().plusMinutes(9));
+
+		assertError(5001, new PaymentRequest(1, "카드"), ErrorCode.RESERVATION_CLOSED);
 		assertNothingSaved();
 	}
 

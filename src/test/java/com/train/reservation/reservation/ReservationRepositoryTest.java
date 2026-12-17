@@ -32,6 +32,9 @@ class ReservationRepositoryTest {
 	@Autowired
 	JdbcTemplate jdbcTemplate;
 
+	@Autowired
+	TicketRepository ticketRepository;
+
 	Integer memberId;
 
 	@BeforeEach
@@ -181,6 +184,50 @@ class ReservationRepositoryTest {
 
 		assertThat(rows.get(1).seatNo()).isEqualTo("1B");
 		assertThat(rows.get(1).ticketStatus()).isNull();
+	}
+
+	@Test
+	@DisplayName("출발 일시: 운행 101(2026-12-01) 서울역 06:00 출발, 없는 예약이면 null")
+	void findDepartureAt() {
+		Integer reservationId = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약대기",
+				4, 141, "59800.00", 110);
+
+		assertThat(reservationRepository.findDepartureAt(reservationId)).isEqualTo(LocalDateTime.of(2026, 12, 1, 6, 0));
+		assertThat(reservationRepository.findDepartureAt(-1)).isNull();
+	}
+
+	@Test
+	@DisplayName("자동 취소 대상: 출발 일시가 기준 이전인 예약대기만 (예약확정, 기준 이후 출발은 제외)")
+	void findExpiredPendingIds() {
+		// given: 둘 다 운행 101 서울 2026-12-01 06:00 출발
+		Integer pending = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약대기",
+				4, 141, "59800.00", 110);
+		Integer confirmed = saveWithDetails("R20991231-0002", LocalDateTime.of(2099, 12, 31, 10, 0), "예약확정",
+				4, 141, "59800.00", 111);
+
+		// 기준 06:00 → 06:00 출발은 마감 지남 (로컬 DB의 다른 예약도 나올 수 있어 contains 로 확인)
+		assertThat(reservationRepository.findExpiredPendingIds(LocalDateTime.of(2026, 12, 1, 6, 0)))
+				.contains(pending)
+				.doesNotContain(confirmed);
+		// 기준 05:59 → 아직 마감 전
+		assertThat(reservationRepository.findExpiredPendingIds(LocalDateTime.of(2026, 12, 1, 5, 59)))
+				.doesNotContain(pending, confirmed);
+	}
+
+	@Test
+	@DisplayName("예약상세들의 승차권 조회 (예약 취소용)")
+	void findTicketsByDetailIds() {
+		Integer reservationId = saveWithDetails("R20991231-0001", LocalDateTime.of(2099, 12, 31, 10, 0), "예약확정",
+				4, 141, "59800.00", 110, 111);
+		List<Integer> detailIds = jdbcTemplate.queryForList(
+				"SELECT reservation_detail_id FROM reservation_detail WHERE reservation_id = ? ORDER BY reservation_detail_id",
+				Integer.class, reservationId);
+		ticketRepository.saveAll(detailIds.stream().map(id -> Ticket.issue(id, LocalDateTime.now())).toList());
+
+		List<Ticket> tickets = ticketRepository.findByReservationDetailIdIn(detailIds);
+
+		assertThat(tickets).extracting(Ticket::getReservationDetailId).containsExactlyInAnyOrderElementsOf(detailIds);
+		assertThat(tickets).extracting(Ticket::getTicketStatus).containsOnly("발권");
 	}
 
 	/** 운행 101, 서울(1) → arrivalStationId 예약 1건 + 좌석마다 승객·예약상세. 예약 ID를 돌려준다 */

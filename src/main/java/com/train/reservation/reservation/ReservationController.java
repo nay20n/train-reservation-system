@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.train.reservation.reservation.dto.CancelRequest;
+import com.train.reservation.reservation.dto.CancelResponse;
 import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
 import com.train.reservation.reservation.dto.ReservationResponse;
@@ -21,7 +23,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 예약 API (API명세 6. 예약하기, 8. 내 예약 목록, 9. 예약 상세)
+ * 예약 API (API명세 6. 예약하기, 8. 내 예약 목록, 9. 예약 상세, 10. 예약 취소)
  */
 @RestController
 @RequestMapping("/api")
@@ -29,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 public class ReservationController {
 
 	private final ReservationService reservationService;
+	private final ReservationCancelService reservationCancelService;
 
 	/**
 	 * 6. 예약하기  POST /api/reservations
@@ -64,5 +67,17 @@ public class ReservationController {
 			@PathVariable("reservationId") Integer reservationId,
 			@RequestParam("memberId") Integer memberId) {
 		return ResponseEntity.ok(reservationService.getReservation(reservationId, memberId));
+	}
+
+	/**
+	 * 10. 예약 취소  POST /api/reservations/{reservationId}/cancel
+	 * 요청 { "memberId": 1 }
+	 * 성공 200 { "reservationStatus": "예약취소", "refundAmount": 119600 } (결제 전이면 0, 환불은 출발까지 남은 시간에 따라)
+	 * 400 INVALID_INPUT / 404 RESERVATION_NOT_FOUND / 409 ALREADY_CANCELLED, ALREADY_DEPARTED
+	 */
+	@PostMapping("/reservations/{reservationId}/cancel")
+	public ResponseEntity<CancelResponse> cancel(@PathVariable("reservationId") Integer reservationId,
+			@Valid @RequestBody CancelRequest request) {
+		return ResponseEntity.ok(reservationCancelService.cancel(reservationId, request));
 	}
 }

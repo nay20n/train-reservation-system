@@ -3,6 +3,7 @@ package com.train.reservation.train;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -35,10 +36,13 @@ class TrainRunRepositoryTest {
 
 	static final LocalDate DATE = LocalDate.of(2026, 12, 1);
 
+	/** 마감 기준 시각: 운행 전날로 두면 그날 운행이 모두 나온다 */
+	static final LocalDateTime BEFORE_ALL = LocalDateTime.of(2026, 11, 30, 0, 0);
+
 	@Test
 	@DisplayName("서울 → 부산: 하행 101, 102번이 출발시간 순으로 나온다")
 	void seoulToBusan() {
-		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(1, 4, DATE);
+		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(1, 4, DATE, BEFORE_ALL);
 
 		assertThat(rows).containsExactly(
 				new TrainRunSearchRow(101, "KTX 001", "KTX", LocalTime.of(6, 0), LocalTime.of(8, 40)),
@@ -48,7 +52,7 @@ class TrainRunRepositoryTest {
 	@Test
 	@DisplayName("대전 → 동대구: 중간역 구간이면 그 역의 출발시간, 도착역의 도착시간이 나온다")
 	void middleSection() {
-		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(2, 3, DATE);
+		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(2, 3, DATE, BEFORE_ALL);
 
 		assertThat(rows).containsExactly(
 				new TrainRunSearchRow(101, "KTX 001", "KTX", LocalTime.of(7, 0), LocalTime.of(7, 48)),
@@ -58,7 +62,7 @@ class TrainRunRepositoryTest {
 	@Test
 	@DisplayName("부산 → 서울: 반대 방향(하행)은 빠지고 상행 103번만 나온다")
 	void busanToSeoul() {
-		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(4, 1, DATE);
+		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(4, 1, DATE, BEFORE_ALL);
 
 		assertThat(rows).containsExactly(
 				new TrainRunSearchRow(103, "KTX 002", "KTX", LocalTime.of(7, 0), LocalTime.of(9, 40)));
@@ -67,7 +71,7 @@ class TrainRunRepositoryTest {
 	@Test
 	@DisplayName("운행이 없는 날이면 빈 목록")
 	void noRunDate() {
-		assertThat(trainRunRepository.searchRuns(1, 4, LocalDate.of(2026, 12, 25))).isEmpty();
+		assertThat(trainRunRepository.searchRuns(1, 4, LocalDate.of(2026, 12, 25), BEFORE_ALL)).isEmpty();
 	}
 
 	@Test
@@ -79,10 +83,18 @@ class TrainRunRepositoryTest {
 		jdbcTemplate.update("INSERT INTO train_stop (train_stop_id, train_run_id, station_id, stop_order, arrival_time, departure_time) VALUES (90012, 9001, 4, 2, '07:40', NULL)");
 
 		// when
-		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(1, 4, DATE);
+		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(1, 4, DATE, BEFORE_ALL);
 
 		// then
 		assertThat(rows).extracting(TrainRunSearchRow::trainRunId).containsExactly(101, 102);
+	}
+
+	@Test
+	@DisplayName("예약 마감(출발 10분 전)이 지난 운행은 빠진다: 마감 기준이 06:00 이면 06:00 출발 101번은 제외")
+	void excludeClosed() {
+		List<TrainRunSearchRow> rows = trainRunRepository.searchRuns(1, 4, DATE, LocalDateTime.of(2026, 12, 1, 6, 0));
+
+		assertThat(rows).extracting(TrainRunSearchRow::trainRunId).containsExactly(102);
 	}
 
 	@Test

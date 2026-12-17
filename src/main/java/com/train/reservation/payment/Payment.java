@@ -21,6 +21,8 @@ public class Payment {
 
 	/** 결제 완료 상태 (실제 결제 연동 없이 요청이 오면 바로 완료) */
 	public static final String STATUS_PAID = "결제완료";
+	/** 예약을 취소해서 환불한 상태 (환불 금액이 0원이어도 환불 처리한 것으로 본다) */
+	public static final String STATUS_REFUNDED = "환불";
 
 	@Id
 	private Integer paymentId;         // payment_id: 결제 식별자
@@ -43,5 +45,10 @@ public class Payment {
 		payment.paymentStatus = STATUS_PAID;
 		payment.paidAt = paidAt;
 		return payment;
+	}
+
+	/** 예약 취소 → 환불 */
+	public void refund() {
+		this.paymentStatus = STATUS_REFUNDED;
 	}
 }

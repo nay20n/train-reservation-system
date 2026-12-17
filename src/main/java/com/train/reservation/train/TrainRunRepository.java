@@ -1,6 +1,7 @@
 package com.train.reservation.train;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,7 @@ public interface TrainRunRepository extends ListCrudRepository<TrainRun, Integer
 	/**
 	 * 열차 조회: 그 날짜에 출발역 → 도착역 방향으로 가는 운행 (취소된 운행 제외, 출발시간 순)
 	 * 출발역 정차순서 < 도착역 정차순서 조건으로 반대 방향 운행을 걸러낸다.
+	 * 출발역 출발 일시가 closedUntil(지금 + 10분) 이전인 운행은 예약 마감이라 뺀다.
 	 * :이름 파라미터는 @Param 으로 직접 이름을 적는다 (STS 컴파일 환경 대비).
 	 */
 	@Query("""
@@ -31,12 +33,14 @@ public interface TrainRunRepository extends ListCrudRepository<TrainRun, Integer
 			 WHERE tr.run_date = :runDate
 			   AND tr.run_status <> 'CANCELED'
 			   AND dep.stop_order < arr.stop_order
+			   AND TIMESTAMP(tr.run_date, dep.departure_time) > :closedUntil
 			 ORDER BY dep.departure_time, tr.train_run_id
 			""")
 	List<TrainRunSearchRow> searchRuns(
 			@Param("departureStationId") Integer departureStationId,
 			@Param("arrivalStationId") Integer arrivalStationId,
-			@Param("runDate") LocalDate runDate);
+			@Param("runDate") LocalDate runDate,
+			@Param("closedUntil") LocalDateTime closedUntil);
 
 	/**
 	 * 예약하기: 운행 한 건을 잠그고 읽는다 (SELECT ... FOR UPDATE)

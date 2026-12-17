@@ -115,6 +115,19 @@ class PaymentControllerTest {
 				.andExpect(jsonPath("$.code").value("RESERVATION_CANCELLED"));
 	}
 
+	@Test
+	@DisplayName("출발 10분 전이 지났으면 409 RESERVATION_CLOSED")
+	void closed() throws Exception {
+		given(paymentService.pay(eq(5001), any(PaymentRequest.class)))
+				.willThrow(new BusinessException(ErrorCode.RESERVATION_CLOSED));
+
+		pay(5001, """
+				{ "memberId": 1, "paymentMethod": "카드" }
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("RESERVATION_CLOSED"));
+	}
+
 	private ResultActions pay(int reservationId, String body) throws Exception {
 		return mockMvc.perform(post("/api/reservations/" + reservationId + "/payment")
 				.contentType(MediaType.APPLICATION_JSON)

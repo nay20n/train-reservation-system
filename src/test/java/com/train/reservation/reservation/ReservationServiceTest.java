@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -54,7 +55,7 @@ import com.train.reservation.train.TrainStopRepository;
 /**
  * ReservationService 테스트 (DB 사용 안 함)
  *
- * 기본 상황: 회원 1, 운행 101(열차 1번), 서울(1, 정차 1) → 부산(4, 정차 4)
+ * 기본 상황: 회원 1, 운행 101(열차 1번, 30일 뒤 운행), 서울(1, 정차 1, 06:00 출발) → 부산(4, 정차 4)
  *   좌석 110 일반실, 101 특실 / 운임 일반실 59800, 특실 83700
  */
 @ExtendWith(MockitoExtension.class)
@@ -212,6 +213,41 @@ class ReservationServiceTest {
 		given(trainStopRepository.findByTrainRunIdAndStationId(101, 1)).willReturn(Optional.empty());
 
 		assertError(request(passenger("홍길동", 110)), ErrorCode.INVALID_INPUT);
+	}
+
+	@Test
+	@DisplayName("출발 10분 전이 지났으면 409 RESERVATION_CLOSED, 좌석은 보지 않는다")
+	void reservationClosed() {
+		// given: 5분 뒤 출발하는 운행
+		LocalDateTime departureAt = LocalDateTime.now().plusMinutes(5);
+		given(trainRunRepository.findByIdForUpdate(101))
+				.willReturn(Optional.of(trainRun("SCHEDULED", departureAt.toLocalDate())));
+		given(memberRepository.existsById(1)).willReturn(true);
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 1))
+				.willReturn(Optional.of(trainStop(1, departureAt.toLocalTime())));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 4)).willReturn(Optional.of(trainStop(4)));
+
+		assertError(request(passenger("홍길동", 110)), ErrorCode.RESERVATION_CLOSED);
+		verifyNoInteractions(seatRepository, jdbcAggregateOperations);
+	}
+
+	@Test
+	@DisplayName("출발 10분 전이 남아 있으면 예약할 수 있다 (11분 뒤 출발)")
+	void reservationJustBeforeClose() {
+		LocalDateTime departureAt = LocalDateTime.now().plusMinutes(11);
+		given(trainRunRepository.findByIdForUpdate(101))
+				.willReturn(Optional.of(trainRun("SCHEDULED", departureAt.toLocalDate())));
+		given(memberRepository.existsById(1)).willReturn(true);
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 1))
+				.willReturn(Optional.of(trainStop(1, departureAt.toLocalTime())));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 4)).willReturn(Optional.of(trainStop(4)));
+		given(seatRepository.findAllById(List.of(110))).willReturn(List.of(seat(110, 1, "일반실", "AVAILABLE")));
+		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of());
+		given(fareRepository.findByDepartureStationIdAndArrivalStationIdOrderByFareAmountAsc(1, 4))
+				.willReturn(List.of(fare(141, "일반실", "59800.00")));
+		givenSave(null);
+
+		assertThat(reservationService.reserve(request(passenger("홍길동", 110))).reservationStatus()).isEqualTo("예약대기");
 	}
 
 	@Test
@@ -416,17 +452,29 @@ class ReservationServiceTest {
 	 * 엔티티는 DB에서 읽어올 때만 만들어지므로(생성자가 protected), 테스트에서는
 	 * BeanUtils.instantiateClass 로 만들고 필드를 직접 채운다.
 	 */
+	/** 30일 뒤 운행 (예약 마감 전) */
 	private TrainRun trainRun(String runStatus) {
+		return trainRun(runStatus, LocalDate.now().plusDays(30));
+	}
+
+	private TrainRun trainRun(String runStatus, LocalDate runDate) {
 		TrainRun trainRun = BeanUtils.instantiateClass(TrainRun.class);
 		ReflectionTestUtils.setField(trainRun, "trainRunId", 101);
 		ReflectionTestUtils.setField(trainRun, "trainId", 1);
+		ReflectionTestUtils.setField(trainRun, "runDate", runDate);
 		ReflectionTestUtils.setField(trainRun, "runStatus", runStatus);
 		return trainRun;
 	}
 
+	/** 06:00 출발 */
 	private TrainStop trainStop(int stopOrder) {
+		return trainStop(stopOrder, LocalTime.of(6, 0));
+	}
+
+	private TrainStop trainStop(int stopOrder, LocalTime departureTime) {
 		TrainStop trainStop = BeanUtils.instantiateClass(TrainStop.class);
 		ReflectionTestUtils.setField(trainStop, "stopOrder", stopOrder);
+		ReflectionTestUtils.setField(trainStop, "departureTime", departureTime);
 		return trainStop;
 	}
 

@@ -49,4 +49,21 @@ public class Reservation {
 	public void confirm() {
 		this.reservationStatus = STATUS_CONFIRMED;
 	}
+
+	/** 예약 취소 (직접 취소, 또는 결제 마감까지 결제하지 않아 자동 취소) */
+	public void cancel() {
+		this.reservationStatus = STATUS_CANCELLED;
+	}
+
+	public boolean isPending() {
+		return STATUS_PENDING.equals(reservationStatus);
+	}
+
+	public boolean isConfirmed() {
+		return STATUS_CONFIRMED.equals(reservationStatus);
+	}
+
+	public boolean isCancelled() {
+		return STATUS_CANCELLED.equals(reservationStatus);
+	}
 }

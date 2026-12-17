@@ -55,4 +55,9 @@ public class ReservationDetail {
 	public void confirm() {
 		this.detailStatus = Reservation.STATUS_CONFIRMED;
 	}
+
+	/** 예약 취소 → 예약과 같이 예약취소 */
+	public void cancel() {
+		this.detailStatus = Reservation.STATUS_CANCELLED;
+	}
 }

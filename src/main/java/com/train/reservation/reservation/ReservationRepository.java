@@ -1,5 +1,6 @@
 package com.train.reservation.reservation;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,6 +32,35 @@ public interface ReservationRepository extends ListCrudRepository<Reservation, I
 	 */
 	@Query("SELECT * FROM reservation WHERE reservation_id = :reservationId FOR UPDATE")
 	Optional<Reservation> findByIdForUpdate(@Param("reservationId") Integer reservationId);
+
+	/**
+	 * 예약의 출발 일시 = 운행 날짜 + 승객이 타는 역의 출발 시간 (결제 마감, 취소, 환불 계산용)
+	 * 한 예약의 승객들은 모두 같은 운행·구간이라 예약상세 한 행만 보면 된다. 없는 예약이면 null
+	 */
+	@Query("""
+			SELECT TIMESTAMP(tr.run_date, dep.departure_time)
+			  FROM reservation_detail rd
+			  JOIN train_run tr   ON tr.train_run_id = rd.train_run_id
+			  JOIN train_stop dep ON dep.train_run_id = rd.train_run_id AND dep.station_id = rd.departure_station_id
+			 WHERE rd.reservation_id = :reservationId
+			 LIMIT 1
+			""")
+	LocalDateTime findDepartureAt(@Param("reservationId") Integer reservationId);
+
+	/**
+	 * 자동 취소 대상: 결제하지 않은(예약대기) 예약 중 출발 일시가 closedUntil 이전인 예약 ID
+	 * closedUntil = 지금 + 10분 → 출발 10분 전이 지난 예약
+	 */
+	@Query("""
+			SELECT DISTINCT r.reservation_id
+			  FROM reservation r
+			  JOIN reservation_detail rd ON rd.reservation_id = r.reservation_id
+			  JOIN train_run tr          ON tr.train_run_id = rd.train_run_id
+			  JOIN train_stop dep        ON dep.train_run_id = rd.train_run_id AND dep.station_id = rd.departure_station_id
+			 WHERE r.reservation_status = '예약대기'
+			   AND TIMESTAMP(tr.run_date, dep.departure_time) <= :closedUntil
+			""")
+	List<Integer> findExpiredPendingIds(@Param("closedUntil") LocalDateTime closedUntil);
 
 	/**
 	 * 예약 요약 조회의 공통 부분 (내 예약 목록, 예약 상세가 같이 쓴다). 예약 1건 = 1행
