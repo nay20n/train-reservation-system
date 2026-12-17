@@ -155,4 +155,24 @@ class MemberServiceTest {
 				.extracting("errorCode")
 				.isEqualTo(ErrorCode.LOGIN_FAILED);
 	}
+
+	@Test
+	@DisplayName("아이디 중복 확인: 없는 아이디면 available true, 있으면 false")
+	void checkLoginId() {
+		given(memberRepository.existsByLoginId("test_new")).willReturn(false);
+		given(memberRepository.existsByLoginId("test_used")).willReturn(true);
+
+		assertThat(memberService.checkLoginId("test_new").available()).isTrue();
+		assertThat(memberService.checkLoginId("test_used").available()).isFalse();
+	}
+
+	@Test
+	@DisplayName("아이디 중복 확인: 빈 아이디면 400 INVALID_INPUT, DB는 보지 않는다")
+	void checkLoginIdBlank() {
+		assertThatThrownBy(() -> memberService.checkLoginId(" "))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode")
+				.isEqualTo(ErrorCode.INVALID_INPUT);
+		org.mockito.Mockito.verifyNoInteractions(memberRepository);
+	}
 }

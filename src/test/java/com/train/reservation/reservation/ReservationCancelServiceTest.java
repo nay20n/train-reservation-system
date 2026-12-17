@@ -103,18 +103,18 @@ class ReservationCancelServiceTest {
 	}
 
 	@Test
-	@DisplayName("결제 후, 출발 1일 전 취소: 취소는 되고 환불은 0원 (환불 기록은 0원으로 남긴다)")
-	void cancelAfterPaymentNoRefund() {
-		givenReservation(reservation(1, "예약확정"), LocalDateTime.now().plusDays(1), details());
+	@DisplayName("결제 후, 출발 1시간 전 취소여도 전액 환불")
+	void cancelJustBeforeDepartureFullRefund() {
+		givenReservation(reservation(1, "예약확정"), LocalDateTime.now().plusHours(1), details());
 		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001)).willReturn(Optional.of(payment()));
 		given(ticketRepository.findByReservationDetailIdIn(List.of(7001, 7002))).willReturn(List.of());
 
 		CancelResponse response = reservationCancelService.cancel(5001, new CancelRequest(1));
 
-		assertThat(response.refundAmount()).isEqualByComparingTo("0");
+		assertThat(response.refundAmount()).isEqualByComparingTo("143500");
 		ArgumentCaptor<Refund> refund = ArgumentCaptor.forClass(Refund.class);
 		verify(refundRepository).save(refund.capture());
-		assertThat(refund.getValue().getRefundAmount()).isEqualByComparingTo("0");
+		assertThat(refund.getValue().getRefundAmount()).isEqualByComparingTo("143500");
 	}
 
 	@Test

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
+import com.train.reservation.member.dto.LoginIdCheckResponse;
 import com.train.reservation.member.dto.LoginRequest;
 import com.train.reservation.member.dto.LoginResponse;
 import com.train.reservation.member.dto.SignupRequest;
@@ -51,6 +52,19 @@ public class MemberService {
 			}
 			throw e;
 		}
+	}
+
+	/**
+	 * 아이디 중복 확인 (가입 전에 화면에서 확인용)
+	 * 사용할 수 있으면 true. 비어 있으면 400 INVALID_INPUT
+	 * 확인한 뒤 다른 사람이 먼저 가입할 수도 있으니, 회원가입에서도 다시 확인한다.
+	 */
+	@Transactional(readOnly = true)
+	public LoginIdCheckResponse checkLoginId(String loginId) {
+		if (loginId == null || loginId.isBlank()) {
+			throw new BusinessException(ErrorCode.INVALID_INPUT);
+		}
+		return new LoginIdCheckResponse(!memberRepository.existsByLoginId(loginId));
 	}
 
 	/**

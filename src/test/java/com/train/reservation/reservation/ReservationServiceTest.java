@@ -38,6 +38,8 @@ import com.train.reservation.global.exception.ErrorCode;
 import com.train.reservation.member.MemberRepository;
 import com.train.reservation.payment.Payment;
 import com.train.reservation.payment.PaymentRepository;
+import com.train.reservation.payment.Refund;
+import com.train.reservation.payment.RefundRepository;
 import com.train.reservation.reservation.dto.PassengerRequest;
 import com.train.reservation.reservation.dto.ReservationDetailResponse;
 import com.train.reservation.reservation.dto.ReservationRequest;
@@ -70,6 +72,7 @@ class ReservationServiceTest {
 	@Mock PassengerRepository passengerRepository;
 	@Mock ReservationDetailRepository reservationDetailRepository;
 	@Mock PaymentRepository paymentRepository;
+	@Mock RefundRepository refundRepository;
 	@Mock JdbcAggregateOperations jdbcAggregateOperations;
 
 	@InjectMocks
@@ -362,6 +365,28 @@ class ReservationServiceTest {
 		assertThat(result.payment().paymentAmount()).isEqualByComparingTo("143500");
 		assertThat(result.payment().paymentAmount().scale()).isZero();
 		assertThat(result.payment().paymentStatus()).isEqualTo("결제완료");
+		assertThat(result.payment().refundAmount()).isNull();
+		assertThat(result.payment().refundedAt()).isNull();
+	}
+
+	@Test
+	@DisplayName("예약 상세(취소·환불 후): 결제 정보에 환불 금액과 환불 일시가 들어간다")
+	void getReservationRefunded() {
+		LocalDateTime refundedAt = LocalDateTime.of(2026, 12, 17, 16, 30);
+		given(reservationRepository.findSummaryByIdAndMemberId(5001, 1)).willReturn(Optional.of(summary("예약취소")));
+		given(reservationRepository.findPassengers(5001)).willReturn(List.of());
+		Payment payment = payment("카드", "143500.00", "환불");
+		ReflectionTestUtils.setField(payment, "paymentId", 3001);
+		given(paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(5001)).willReturn(Optional.of(payment));
+		given(refundRepository.findFirstByPaymentIdOrderByRefundIdDesc(3001))
+				.willReturn(Optional.of(Refund.complete(3001, new BigDecimal("143500.00"), refundedAt)));
+
+		ReservationDetailResponse result = reservationService.getReservation(5001, 1);
+
+		assertThat(result.payment().paymentStatus()).isEqualTo("환불");
+		assertThat(result.payment().refundAmount()).isEqualByComparingTo("143500");
+		assertThat(result.payment().refundAmount().scale()).isZero();
+		assertThat(result.payment().refundedAt()).isEqualTo(refundedAt);
 	}
 
 	@Test

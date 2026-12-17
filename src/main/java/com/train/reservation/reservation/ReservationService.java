@@ -20,6 +20,7 @@ import com.train.reservation.global.exception.BusinessException;
 import com.train.reservation.global.exception.ErrorCode;
 import com.train.reservation.member.MemberRepository;
 import com.train.reservation.payment.PaymentRepository;
+import com.train.reservation.payment.RefundRepository;
 import com.train.reservation.reservation.dto.PassengerDetailResponse;
 import com.train.reservation.reservation.dto.PassengerRequest;
 import com.train.reservation.reservation.dto.PaymentInfoResponse;
@@ -60,6 +61,7 @@ public class ReservationService {
 	private final PassengerRepository passengerRepository;
 	private final ReservationDetailRepository reservationDetailRepository;
 	private final PaymentRepository paymentRepository;
+	private final RefundRepository refundRepository;
 	private final JdbcAggregateOperations jdbcAggregateOperations;
 
 	/**
@@ -165,7 +167,7 @@ public class ReservationService {
 	 * 예약 상세
 	 * 1. 예약번호, 열차, 구간 (없는 예약이거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND)
 	 * 2. 승객별 좌석, 예약 당시 운임, 승차권 상태 (결제 전이면 승차권 상태 null)
-	 * 3. 결제 정보 (결제 전이면 null)
+	 * 3. 결제 정보 (결제 전이면 null), 취소해서 환불했으면 환불 금액·일시도
 	 */
 	@Transactional(readOnly = true)
 	public ReservationDetailResponse getReservation(Integer reservationId, Integer memberId) {
@@ -178,7 +180,8 @@ public class ReservationService {
 				.toList();
 
 		PaymentInfoResponse payment = paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(reservationId)
-				.map(PaymentInfoResponse::from)
+				.map(found -> PaymentInfoResponse.of(found,
+						refundRepository.findFirstByPaymentIdOrderByRefundIdDesc(found.getPaymentId()).orElse(null)))
 				.orElse(null);
 
 		return ReservationDetailResponse.of(summary, passengers, payment);

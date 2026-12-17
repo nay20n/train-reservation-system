@@ -37,7 +37,7 @@ public class ReservationCancelService {
 	 * 예약 취소 (실제 결제 연동 없이, 요청이 오면 바로 환불 완료로 처리)
 	 * 1. 예약을 잠그고 읽는다. 없거나 다른 회원의 예약이면 404 RESERVATION_NOT_FOUND
 	 * 2. 이미 취소했으면 409 ALREADY_CANCELLED, 열차가 출발했으면 409 ALREADY_DEPARTED
-	 * 3. 결제했으면(예약확정) 출발까지 남은 시간에 따라 환불 (ReservationTimePolicy), 결제 → 환불, 승차권 → 취소
+	 * 3. 결제했으면(예약확정) 결제 금액 전액 환불, 결제 → 환불, 승차권 → 취소
 	 * 4. 예약, 예약상세 → 예약취소 (좌석은 바로 다시 예약할 수 있다)
 	 */
 	@Transactional
@@ -60,10 +60,10 @@ public class ReservationCancelService {
 		List<ReservationDetail> details =
 				reservationDetailRepository.findByReservationIdOrderByReservationDetailIdAsc(reservationId);
 
-		// 3. 결제했으면 환불 (환불 금액이 0원이어도 환불 기록을 남긴다)
+		// 3. 결제했으면 전액 환불
 		BigDecimal refundAmount = BigDecimal.ZERO;
 		if (reservation.isConfirmed()) {
-			refundAmount = refund(reservationId, departureAt, now);
+			refundAmount = refund(reservationId, now);
 			cancelTickets(details);
 		}
 
@@ -97,11 +97,11 @@ public class ReservationCancelService {
 		return count;
 	}
 
-	private BigDecimal refund(Integer reservationId, LocalDateTime departureAt, LocalDateTime now) {
+	private BigDecimal refund(Integer reservationId, LocalDateTime now) {
 		Payment payment = paymentRepository.findFirstByReservationIdOrderByPaymentIdDesc(reservationId)
 				.orElseThrow(() -> new IllegalStateException("예약확정인데 결제가 없습니다: " + reservationId));
 
-		BigDecimal refundAmount = ReservationTimePolicy.refundAmount(payment.getPaymentAmount(), departureAt, now);
+		BigDecimal refundAmount = payment.getPaymentAmount();   // 출발 전 취소는 전액 환불
 		refundRepository.save(Refund.complete(payment.getPaymentId(), refundAmount, now));
 
 		payment.refund();

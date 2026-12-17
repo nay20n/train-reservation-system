@@ -183,7 +183,7 @@ class ReservationControllerTest {
 		given(reservationService.getReservation(5001, 1)).willReturn(detail("예약확정",
 				List.of(new PassengerDetailResponse("홍길동", 3, "1A", "일반실", new BigDecimal("59800"), "발권"),
 						new PassengerDetailResponse("김철수", 3, "1C", "일반실", new BigDecimal("59800"), "발권")),
-				new PaymentInfoResponse("카드", new BigDecimal("119600"), "결제완료")));
+				new PaymentInfoResponse("카드", new BigDecimal("119600"), "결제완료", null, null)));
 
 		mockMvc.perform(get("/api/reservations/5001").param("memberId", "1"))
 				.andExpect(status().isOk())
