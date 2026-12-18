@@ -1,5 +1,6 @@
 <script setup>
-// 5. 좌석 조회 GET /api/train-runs/{trainRunId}/seats
+// 5. 좌석 조회 GET /api/train-runs/{trainRunId}/seats?departureStationId=&arrivalStationId=
+//    (내 구간과 겹치게 예약된 좌석만 "예약됨" → 서울→대전 예약 좌석도 대전→부산은 고를 수 있다)
 // 6. 예약하기 POST /api/reservations
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -55,7 +56,7 @@ async function loadSeats() {
   loading.value = true
   loadError.value = ''
   try {
-    seats.value = await api.get(`/api/train-runs/${trainRunId}/seats`)
+    seats.value = await api.get(`/api/train-runs/${trainRunId}/seats`, { departureStationId, arrivalStationId })
     if (selectedCar.value == null) {
       // 열차 조회에서 고른 등급의 첫 호차를 먼저 보여준다
       const first = seats.value.find((s) => s.seatClass === q.seatClass) ?? seats.value[0]

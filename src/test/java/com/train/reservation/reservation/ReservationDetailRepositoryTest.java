@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * ReservationDetailRepository.findReservedSeatIds 테스트 (로컬 MySQL 사용)
+ * 운행 101 정차 순서: 서울(1) 1 → 대전(2) 2 → 동대구(3) 3 → 부산(4) 4
  *
  * 예약 API가 아직 없어서 JdbcTemplate 으로 예약 데이터를 직접 넣는다.
  * 테스트가 끝나면 롤백되어 데이터는 남지 않는다. (AUTO_INCREMENT 번호는 건너뛸 수 있음)
@@ -48,7 +49,7 @@ class ReservationDetailRepositoryTest {
 		reserve(201, 113, "예약확정"); // 같은 열차, 다른 날 운행
 
 		// when
-		List<Integer> seatIds = reservationDetailRepository.findReservedSeatIds(101);
+		List<Integer> seatIds = reservationDetailRepository.findReservedSeatIds(101, 1, 4);
 
 		// then
 		assertThat(seatIds).contains(110, 111);
@@ -56,12 +57,27 @@ class ReservationDetailRepositoryTest {
 	}
 
 	@Test
-	@DisplayName("구간과 상관없이 운행에서 한 번이라도 예약된 좌석이면 나온다")
-	void partSectionReserved() {
-		// given: 서울(1) → 대전(2) 구간만 예약
+	@DisplayName("구간이 겹칠 때만 예약된 좌석: 서울→대전 예약은 대전→부산과 안 겹치고, 서울→부산·서울→대전과는 겹친다")
+	void sectionOverlap() {
+		// given: 좌석 114 는 서울(1) → 대전(2) 구간만 예약
 		reserve(101, 114, "예약확정", 1, 2, 121);
 
-		assertThat(reservationDetailRepository.findReservedSeatIds(101)).contains(114);
+		// 대전(2) → 부산(4), 동대구(3) → 부산(4): 안 겹침 → 같은 좌석 예약 가능
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 2, 4)).doesNotContain(114);
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 3, 4)).doesNotContain(114);
+		// 서울(1) → 부산(4), 서울(1) → 대전(2): 겹침
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 1, 4)).contains(114);
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 1, 2)).contains(114);
+	}
+
+	@Test
+	@DisplayName("중간 구간이 걸쳐도 겹침: 서울→동대구 예약은 대전→부산과 겹치고, 동대구→부산과는 안 겹친다")
+	void sectionPartlyOverlap() {
+		// given: 좌석 116 은 서울(1) → 동대구(3)
+		reserve(101, 116, "예약확정", 1, 3, 131);
+
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 2, 4)).contains(116);
+		assertThat(reservationDetailRepository.findReservedSeatIds(101, 3, 4)).doesNotContain(116);
 	}
 
 	@Test
@@ -70,7 +86,7 @@ class ReservationDetailRepositoryTest {
 		reserve(101, 115, "예약취소");
 		reserve(101, 115, "예약대기");
 
-		List<Integer> seatIds = reservationDetailRepository.findReservedSeatIds(101);
+		List<Integer> seatIds = reservationDetailRepository.findReservedSeatIds(101, 1, 4);
 
 		assertThat(seatIds).contains(115);
 		assertThat(seatIds).filteredOn(id -> id == 115).hasSize(1);

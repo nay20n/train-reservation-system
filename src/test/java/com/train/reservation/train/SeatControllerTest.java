@@ -34,7 +34,7 @@ class SeatControllerTest {
 	@Test
 	@DisplayName("좌석 조회 성공: 200, 명세의 필드 이름 그대로 나간다")
 	void getSeats() throws Exception {
-		given(seatService.getSeats(101)).willReturn(List.of(
+		given(seatService.getSeats(101, null, null)).willReturn(List.of(
 				new SeatResponse(110, 2, "1A", "일반실", "AVAILABLE", false),
 				new SeatResponse(111, 2, "1B", "일반실", "AVAILABLE", true),
 				new SeatResponse(112, 2, "1C", "일반실", "BROKEN", false)));
@@ -57,11 +57,22 @@ class SeatControllerTest {
 	@Test
 	@DisplayName("없는 운행이면 404 TRAIN_RUN_NOT_FOUND")
 	void trainRunNotFound() throws Exception {
-		given(seatService.getSeats(999)).willThrow(new BusinessException(ErrorCode.TRAIN_RUN_NOT_FOUND));
+		given(seatService.getSeats(999, null, null)).willThrow(new BusinessException(ErrorCode.TRAIN_RUN_NOT_FOUND));
 
 		mockMvc.perform(get("/api/train-runs/999/seats"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("TRAIN_RUN_NOT_FOUND"));
+	}
+
+	@Test
+	@DisplayName("구간(출발역, 도착역)을 쿼리 파라미터로 받아 서비스에 넘긴다")
+	void getSeatsWithSection() throws Exception {
+		given(seatService.getSeats(101, 2, 4)).willReturn(List.of(
+				new SeatResponse(110, 2, "1A", "일반실", "AVAILABLE", false)));
+
+		mockMvc.perform(get("/api/train-runs/101/seats").param("departureStationId", "2").param("arrivalStationId", "4"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].reserved").value(false));
 	}
 
 	@Test

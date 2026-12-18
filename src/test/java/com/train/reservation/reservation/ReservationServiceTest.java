@@ -245,7 +245,7 @@ class ReservationServiceTest {
 				.willReturn(Optional.of(trainStop(1, departureAt.toLocalTime())));
 		given(trainStopRepository.findByTrainRunIdAndStationId(101, 4)).willReturn(Optional.of(trainStop(4)));
 		given(seatRepository.findAllById(List.of(110))).willReturn(List.of(seat(110, 1, "일반실", "AVAILABLE")));
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of());
+		given(reservationDetailRepository.findReservedSeatIds(101, 1, 4)).willReturn(List.of());
 		given(fareRepository.findByDepartureStationIdAndArrivalStationIdOrderByFareAmountAsc(1, 4))
 				.willReturn(List.of(fare(141, "일반실", "59800.00")));
 		givenSave(null);
@@ -286,7 +286,7 @@ class ReservationServiceTest {
 		givenUntilSection();
 		given(seatRepository.findAllById(List.of(110, 111))).willReturn(List.of(
 				seat(110, 1, "일반실", "AVAILABLE"), seat(111, 1, "일반실", "AVAILABLE")));
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of(111));
+		given(reservationDetailRepository.findReservedSeatIds(101, 1, 4)).willReturn(List.of(111));
 
 		assertError(request(passenger("홍길동", 110), passenger("김철수", 111)), ErrorCode.SEAT_ALREADY_RESERVED);
 
@@ -299,7 +299,7 @@ class ReservationServiceTest {
 	void fareNotFound() {
 		givenUntilSection();
 		given(seatRepository.findAllById(List.of(101))).willReturn(List.of(seat(101, 1, "특실", "AVAILABLE")));
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of());
+		given(reservationDetailRepository.findReservedSeatIds(101, 1, 4)).willReturn(List.of());
 		given(fareRepository.findByDepartureStationIdAndArrivalStationIdOrderByFareAmountAsc(1, 4))
 				.willReturn(List.of(fare(141, "일반실", "59800.00"))); // 특실 운임 없음
 
@@ -433,7 +433,7 @@ class ReservationServiceTest {
 	private void givenUntilFares(List<Seat> seats) {
 		givenUntilSection();
 		given(seatRepository.findAllById(seats.stream().map(Seat::getSeatId).toList())).willReturn(seats);
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of());
+		given(reservationDetailRepository.findReservedSeatIds(101, 1, 4)).willReturn(List.of());
 		given(fareRepository.findByDepartureStationIdAndArrivalStationIdOrderByFareAmountAsc(1, 4))
 				.willReturn(List.of(fare(141, "일반실", "59800.00"), fare(142, "특실", "83700.00")));
 	}

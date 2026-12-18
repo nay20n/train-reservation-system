@@ -36,6 +36,9 @@ class SeatServiceTest {
 	@Mock
 	ReservationDetailRepository reservationDetailRepository;
 
+	@Mock
+	TrainStopRepository trainStopRepository;
+
 	@InjectMocks
 	SeatService seatService;
 
@@ -49,10 +52,10 @@ class SeatServiceTest {
 				seat(111, 2, "1B", "일반실", "AVAILABLE"),     // 예약됨
 				seat(112, 2, "1C", "일반실", "BROKEN"),        // 고장 (예약 아님)
 				seat(113, 2, "1D", "일반실", "MAINTENANCE"))); // 점검 (예약 아님)
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of(111));
+		given(reservationDetailRepository.findReservedSeatIds(101, 0, Integer.MAX_VALUE)).willReturn(List.of(111));
 
 		// when
-		List<SeatResponse> result = seatService.getSeats(101);
+		List<SeatResponse> result = seatService.getSeats(101, null, null);
 
 		// then
 		assertThat(result).containsExactly(
@@ -69,9 +72,9 @@ class SeatServiceTest {
 		given(seatRepository.findByTrainIdOrderByCarNoAscSeatIdAsc(1)).willReturn(List.of(
 				seat(101, 1, "1A", "특실", "AVAILABLE"),
 				seat(110, 2, "1A", "일반실", "AVAILABLE")));
-		given(reservationDetailRepository.findReservedSeatIds(101)).willReturn(List.of());
+		given(reservationDetailRepository.findReservedSeatIds(101, 0, Integer.MAX_VALUE)).willReturn(List.of());
 
-		assertThat(seatService.getSeats(101))
+		assertThat(seatService.getSeats(101, null, null))
 				.extracting(SeatResponse::reserved)
 				.containsExactly(false, false);
 	}
@@ -81,12 +84,51 @@ class SeatServiceTest {
 	void trainRunNotFound() {
 		given(trainRunRepository.findById(999)).willReturn(Optional.empty());
 
-		assertThatThrownBy(() -> seatService.getSeats(999))
+		assertThatThrownBy(() -> seatService.getSeats(999, null, null))
 				.isInstanceOf(BusinessException.class)
 				.extracting("errorCode")
 				.isEqualTo(ErrorCode.TRAIN_RUN_NOT_FOUND);
 
 		verifyNoInteractions(seatRepository, reservationDetailRepository);
+	}
+
+	@Test
+	@DisplayName("구간을 보내면 정차 순서로 겹치는 예약만 본다: 대전(2) → 부산(4)")
+	void getSeatsWithSection() {
+		given(trainRunRepository.findById(101)).willReturn(Optional.of(trainRun(101, 1)));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 2)).willReturn(Optional.of(trainStop(2)));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 4)).willReturn(Optional.of(trainStop(4)));
+		given(seatRepository.findByTrainIdOrderByCarNoAscSeatIdAsc(1)).willReturn(List.of(
+				seat(110, 2, "1A", "일반실", "AVAILABLE"),
+				seat(111, 2, "1B", "일반실", "AVAILABLE")));
+		given(reservationDetailRepository.findReservedSeatIds(101, 2, 4)).willReturn(List.of(111));
+
+		assertThat(seatService.getSeats(101, 2, 4))
+				.extracting(SeatResponse::reserved)
+				.containsExactly(false, true);
+	}
+
+	@Test
+	@DisplayName("구간이 잘못되면 400 INVALID_INPUT: 한쪽만 보냄, 서지 않는 역, 출발역이 도착역보다 뒤")
+	void invalidSection() {
+		given(trainRunRepository.findById(101)).willReturn(Optional.of(trainRun(101, 1)));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 9)).willReturn(Optional.empty());
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 4)).willReturn(Optional.of(trainStop(4)));
+		given(trainStopRepository.findByTrainRunIdAndStationId(101, 2)).willReturn(Optional.of(trainStop(2)));
+
+		for (Integer[] section : new Integer[][] { { 1, null }, { 9, 4 }, { 4, 2 } }) {
+			assertThatThrownBy(() -> seatService.getSeats(101, section[0], section[1]))
+					.isInstanceOf(BusinessException.class)
+					.extracting("errorCode")
+					.isEqualTo(ErrorCode.INVALID_INPUT);
+		}
+		verifyNoInteractions(seatRepository, reservationDetailRepository);
+	}
+
+	private TrainStop trainStop(int stopOrder) {
+		TrainStop trainStop = org.springframework.beans.BeanUtils.instantiateClass(TrainStop.class);
+		ReflectionTestUtils.setField(trainStop, "stopOrder", stopOrder);
+		return trainStop;
 	}
 
 	/** 엔티티는 DB에서 읽어올 때만 만들어지므로, 테스트에서는 필드를 직접 채운다 */

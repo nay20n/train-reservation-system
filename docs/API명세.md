@@ -53,7 +53,7 @@
 | 2 | 로그인 | POST | `/api/login` |
 | 3 | 역 목록 | GET | `/api/stations` |
 | 4 | 열차 조회 | GET | `/api/train-runs` |
-| 5 | 좌석 조회 | GET | `/api/train-runs/{trainRunId}/seats` |
+| 5 | 좌석 조회 | GET | `/api/train-runs/{trainRunId}/seats?departureStationId={id}&arrivalStationId={id}` |
 | 6 | 예약하기 | POST | `/api/reservations` |
 | 7 | 결제하기 | POST | `/api/reservations/{reservationId}/payment` |
 | 8 | 내 예약 목록 | GET | `/api/reservations?memberId={memberId}` |
@@ -176,7 +176,11 @@
 
 ## 5. 좌석 조회
 
-`GET /api/train-runs/{trainRunId}/seats`
+`GET /api/train-runs/{trainRunId}/seats?departureStationId=2&arrivalStationId=4`
+
+- `departureStationId`, `arrivalStationId`: 승객이 타는 구간이에요. 열차 조회에서 고른 출발역·도착역을 그대로 보내 주세요.
+- 좌석은 **구간 단위로 예약**돼요. 서울→대전으로 예약된 좌석도 대전→부산 구간은 다른 사람이 예약할 수 있어요.
+- 구간을 보내지 않으면 운행 전체 구간 기준이에요. (어느 구간이든 예약돼 있으면 `reserved: true`)
 
 **응답** `200`
 
@@ -189,13 +193,15 @@
 ```
 
 - `seatStatus`: 좌석 자체 상태예요. `AVAILABLE`(정상) / `BROKEN`(고장) / `MAINTENANCE`(점검)
-- `reserved`: 이 운행에서 다른 사람이 이미 예약한 좌석이면 `true`예요.
+- `reserved`: 보낸 구간과 **겹치는 구간**으로 이미 예약된 좌석이면 `true`예요.
+  - 예: 서울→대전 예약이 있으면 대전→부산 조회에서는 `false`, 서울→부산·대전→동대구 조회에서는 `true`
 - `reserved: true`이거나 `seatStatus`가 `AVAILABLE`이 아닌 좌석은 선택할 수 없게 표시해주세요.
 
 **에러**
 
 | 상태 | code | 언제 |
 | --- | --- | --- |
+| 400 | `INVALID_INPUT` | 출발역·도착역 중 하나만 보냄, 운행이 서지 않는 역, 출발역이 도착역보다 뒤 |
 | 404 | `TRAIN_RUN_NOT_FOUND` | 없는 운행 |
 
 ---
@@ -241,7 +247,7 @@
 | --- | --- | --- |
 | 400 | `INVALID_INPUT` | 승객이 없거나, 같은 좌석을 두 번 선택함 |
 | 404 | `TRAIN_RUN_NOT_FOUND` | 없는 운행 |
-| 409 | `SEAT_ALREADY_RESERVED` | 다른 사람이 먼저 예약한 좌석 → 좌석 목록을 다시 불러와 주세요 |
+| 409 | `SEAT_ALREADY_RESERVED` | 같은 좌석이 겹치는 구간으로 먼저 예약됨 → 좌석 목록을 다시 불러와 주세요 |
 | 409 | `RESERVATION_CLOSED` | 열차 출발 10분 전 · 열차 출발 지남 (예약 마감) |
 
 ---
