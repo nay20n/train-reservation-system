@@ -1,0 +1,275 @@
+/* 공통 스타일: 색·폰트·입력칸·버튼·카드 */
+
+:root {
+  --color-primary: #1e4fd8;
+  --color-primary-hover: #1a43b8;
+  --color-primary-soft: #eaf0ff;
+  --color-text: #1b2333;
+  --color-text-sub: #5b6577;
+  --color-text-muted: #8a93a5;
+  --color-border: #d9dfe9;
+  --color-bg: #f4f6fa;
+  --color-surface: #ffffff;
+  --color-success: #15803d;
+  --color-success-soft: #ecfdf3;
+  --color-danger: #d92d20;
+  --color-danger-soft: #fef3f2;
+
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(16, 24, 40, 0.08);
+  --focus-ring: 0 0 0 3px rgba(30, 79, 216, 0.18);
+
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, sans-serif;
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- 카드 (로그인·회원가입 등) ---------- */
+.card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 36px 32px;
+}
+
+.auth-page {
+  display: flex;
+  justify-content: center;
+  padding: 48px 16px;
+}
+.auth-page .card {
+  width: 100%;
+  max-width: 420px;
+}
+.card-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.card-subtitle {
+  margin: 6px 0 28px;
+  color: var(--color-text-sub);
+}
+.card-footer {
+  margin: 24px 0 0;
+  text-align: center;
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+}
+
+/* ---------- 폼 ---------- */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.field-label .required {
+  color: var(--color-danger);
+  margin-left: 2px;
+}
+.field-label .optional {
+  color: var(--color-text-muted);
+  font-weight: 400;
+  margin-left: 4px;
+}
+.field-row {
+  display: flex;
+  gap: 8px;
+}
+.field-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.field-hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+.field-hint.ok {
+  color: var(--color-success);
+}
+.field-hint.error {
+  color: var(--color-danger);
+}
+
+.input {
+  height: 46px;
+  padding: 0 14px;
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--color-text-muted);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
+.input.invalid {
+  border-color: var(--color-danger);
+}
+.input.valid {
+  border-color: var(--color-success);
+}
+
+/* ---------- 버튼 ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 18px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.btn-primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+.btn-primary:not(:disabled):hover {
+  background: var(--color-primary-hover);
+}
+.btn-outline {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.btn-outline:not(:disabled):hover {
+  background: var(--color-primary-soft);
+}
+.btn-ghost {
+  height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--color-text-sub);
+  border-color: var(--color-border);
+  font-weight: 500;
+}
+.btn-ghost:not(:disabled):hover {
+  background: var(--color-bg);
+}
+.btn-block {
+  width: 100%;
+}
+.btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+.btn-danger:not(:disabled):hover {
+  background: #b42318;
+}
+.btn-danger-outline {
+  background: var(--color-surface);
+  color: var(--color-danger);
+  border-color: #f4b4ae;
+}
+.btn-danger-outline:not(:disabled):hover {
+  background: var(--color-danger-soft);
+}
+
+/* ---------- 상태 표시 (예약대기·예약확정·예약취소 등) ---------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chip-wait {
+  background: #fff6e0;
+  color: #9a6200;
+}
+.chip-ok {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.chip-off {
+  background: #eef0f4;
+  color: var(--color-text-sub);
+}
+.chip-info {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+/* ---------- 알림 상자 ---------- */
+.alert {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  font-size: 0.92rem;
+}
+.alert-error {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+.alert-success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+/* ---------- 준비 중 화면 ---------- */
+.placeholder {
+  max-width: 960px;
+  margin: 0 auto;
+}
+.placeholder p {
+  color: var(--color-text-sub);
+}
